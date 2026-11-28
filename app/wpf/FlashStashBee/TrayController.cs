@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -34,6 +35,7 @@ namespace CompInfo.Wpf
         int processed;
         bool paused;
         bool blinkOn;
+        bool scanning, initialized, disposed;
         DateTime lastOk = DateTime.MinValue, lastErr = DateTime.MinValue;
         string lastLabel = "";
 
@@ -55,21 +57,6 @@ namespace CompInfo.Wpf
             EnsureBaseDir();
 
             iconIdle = TrayIcons.Make(TrayIcons.Badge.Wait, TrayIcons.Wait);
-            iconCopyOn = TrayIcons.Make(TrayIcons.Badge.Down, TrayIcons.DownOn);
-            iconCopyOff = TrayIcons.Make(TrayIcons.Badge.Down, TrayIcons.DownOff);
-            iconError = TrayIcons.Make(TrayIcons.Badge.Error, TrayIcons.Error);
-            iconPaused = TrayIcons.Make(TrayIcons.Badge.Pause, TrayIcons.Pause);
-
-            // An invisible owner window for the WPF menu (offscreen, transparent, no taskbar entry).
-            menuOwner = new Window
-            {
-                Width = 1, Height = 1, Left = -32000, Top = -32000,
-                ShowInTaskbar = false, ShowActivated = false,
-                WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize,
-                AllowsTransparency = true, Background = Brushes.Transparent
-            };
-            menuOwner.Show();
-            menuOwner.Hide();
 
             notify.Icon = iconIdle;
             notify.Text = L.T("FlashStashBee — ожидание флешки");
@@ -77,18 +64,15 @@ namespace CompInfo.Wpf
             notify.MouseUp += (s, e) => { if (e.Button == Forms.MouseButtons.Right) ShowMenu(); };
             notify.DoubleClick += delegate { ExitApp(); };   // double click on the tray icon closes the program
 
-            // Volumes already present at startup are not copied — remember them as "seen".
-            foreach (DriveRow d in Scan()) seen[d.Letter] = d.Signature;
-
             poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
-            poll.Tick += delegate { try { Poll(); } catch (Exception) { } };
+            poll.Tick += delegate { Poll(); };
             poll.Start();
 
             blink = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
             blink.Tick += delegate { if (!paused && jobs.Count > 0) { blinkOn = !blinkOn; UpdateIcon(); } };
             blink.Start();
 
-            UpdateIcon();
+            Poll();
         }
 
         // ---------- WPF menu ----------
@@ -103,6 +87,16 @@ namespace CompInfo.Wpf
             menu.Items.Add(Item(L.T("Выход"), Glyph.Power, delegate { ExitApp(); }));
 
             // For the menu to close on a click outside, its owner window needs foreground focus.
+            if (menuOwner == null)
+            {
+                menuOwner = new Window
+                {
+                    Width = 1, Height = 1, Left = -32000, Top = -32000,
+                    ShowInTaskbar = false, ShowActivated = false,
+                    WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize,
+                    AllowsTransparency = true, Background = Brushes.Transparent
+                };
+            }
             menuOwner.Show();
             SetForegroundWindow(new WindowInteropHelper(menuOwner).Handle);
             menu.Closed += delegate { menuOwner.Hide(); };
@@ -168,15 +162,16 @@ namespace CompInfo.Wpf
         List<DriveRow> Scan()
         {
             var list = new List<DriveRow>();
-            Dictionary<string, string> usb = UsbInfo();
+            Dictionary<string, string> usb = null;
             foreach (DriveInfo d in DriveInfo.GetDrives())
             {
+                // Only removable volumes qualify. Check the type before touching the filesystem.
+                if (d.DriveType != DriveType.Removable) continue;
                 bool ready;
                 try { ready = d.IsReady; } catch (Exception) { ready = false; }
                 if (!ready) continue;
 
-                // Ordinary flash drives only (removable volumes); external HDD/SSD are not copied.
-                if (d.DriveType != DriveType.Removable) continue;
+                if (usb == null) usb = UsbInfo();
                 string letter = d.Name.Substring(0, 1);
 
                 var row = new DriveRow();
@@ -193,6 +188,8 @@ namespace CompInfo.Wpf
                 row.Signature = (row.Serial.Length > 0 ? "serial:" + row.Serial : "vol:" + label) + "|" + total;
                 list.Add(row);
             }
+            // Refresh serials on the next insertion, even if it happens within the cache interval.
+            if (usb == null) usbInfoCache = null;
             return list;
         }
 
@@ -200,25 +197,35 @@ namespace CompInfo.Wpf
         Dictionary<string, string> UsbInfo()
         {
             if (usbInfoCache != null && (DateTime.Now - usbInfoAt).TotalSeconds < 4) return usbInfoCache;
-            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            try
-            {
-                foreach (UsbDisk disk in UsbDisk.List())
-                    foreach (string tok in (disk.DriveLetters ?? "").Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries))
-                    {
-                        string t = tok.Trim();
-                        if (t.Length >= 1 && char.IsLetter(t[0])) map[t.Substring(0, 1)] = disk.Serial ?? "";
-                    }
-            }
-            catch (Exception) { }
-            usbInfoCache = map;
+            usbInfoCache = FlashDrives.UsbSerials();
             usbInfoAt = DateTime.Now;
-            return map;
+            return usbInfoCache;
         }
 
-        void Poll()
+        async void Poll()
         {
-            // 1. Finished copies.
+            if (scanning || disposed) return;
+            scanning = true;
+            try
+            {
+                List<DriveRow> drives = await Task.Run(Scan);
+                if (disposed) return;
+                present = drives;
+                if (!initialized)
+                {
+                    // The first successful scan establishes the baseline, even if a timer tick already fired.
+                    foreach (DriveRow d in present) seen[d.Letter] = d.Signature;
+                    initialized = true;
+                    return;
+                }
+                ProcessVolumes();
+            }
+            catch (Exception) { }
+            finally { scanning = false; }
+        }
+
+        void FinishCopies()
+        {
             foreach (string letter in new List<string>(jobs.Keys))
             {
                 CopyJob job = jobs[letter];
@@ -228,9 +235,12 @@ namespace CompInfo.Wpf
                 lastLabel = job.Label;
                 jobs.Remove(letter);
             }
+        }
 
-            // 2. Current volumes; new (or swapped) ones are copied.
-            present = Scan();
+        void ProcessVolumes()
+        {
+            FinishCopies();
+            // Current volumes; new (or swapped) ones are copied.
             var current = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (DriveRow d in present)
             {
@@ -263,7 +273,12 @@ namespace CompInfo.Wpf
             job.Finished += delegate
             {
                 Application app = Application.Current;
-                if (app != null) app.Dispatcher.BeginInvoke(new Action(delegate { try { Poll(); } catch (Exception) { } }));
+                if (app != null) app.Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    if (disposed) return;
+                    FinishCopies();
+                    UpdateIcon();
+                }));
             };
             jobs[d.Letter] = job;
             job.Start();
@@ -296,12 +311,14 @@ namespace CompInfo.Wpf
             string text;
             if (paused)
             {
-                notify.Icon = iconPaused;
+                notify.Icon = iconPaused ?? (iconPaused = TrayIcons.Make(TrayIcons.Badge.Pause, TrayIcons.Pause));
                 text = L.T("FlashStashBee: пауза");
             }
             else if (jobs.Count > 0)
             {
-                notify.Icon = blinkOn ? iconCopyOn : iconCopyOff;
+                notify.Icon = blinkOn
+                    ? iconCopyOn ?? (iconCopyOn = TrayIcons.Make(TrayIcons.Badge.Down, TrayIcons.DownOn))
+                    : iconCopyOff ?? (iconCopyOff = TrayIcons.Make(TrayIcons.Badge.Down, TrayIcons.DownOff));
                 CopyJob j = FirstJob();
                 string one = j != null ? j.Label : "";
                 int pct = j != null ? j.Percent : 0;
@@ -314,7 +331,11 @@ namespace CompInfo.Wpf
             else
             {
                 DateTime now = DateTime.Now;
-                if ((now - lastErr).TotalSeconds < 6) { notify.Icon = iconError; text = L.F("Ошибка: {0}", lastLabel); }
+                if ((now - lastErr).TotalSeconds < 6)
+                {
+                    notify.Icon = iconError ?? (iconError = TrayIcons.Make(TrayIcons.Badge.Error, TrayIcons.Error));
+                    text = L.F("Ошибка: {0}", lastLabel);
+                }
                 else if ((now - lastOk).TotalSeconds < 4) { notify.Icon = DoneIcon(); text = L.F("Готово: {0}", lastLabel); }
                 else { notify.Icon = iconIdle; text = L.T("FlashStashBee — ожидание флешки"); }
             }
@@ -351,6 +372,8 @@ namespace CompInfo.Wpf
 
         public void Dispose()
         {
+            if (disposed) return;
+            disposed = true;
             if (poll != null) poll.Stop();
             if (blink != null) blink.Stop();
             foreach (CopyJob j in jobs.Values) j.Cancel();

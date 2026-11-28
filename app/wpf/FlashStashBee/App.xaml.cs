@@ -21,15 +21,11 @@ namespace CompInfo.Wpf
             base.OnStartup(e);
             CrashReport.Install(this, "FlashStashBee", "flashstashbee@chagear.top");
             Dialog.AppTitle = "FlashStashBee";
-            TitleIcon.Install();   // title bars show the tray's pixel drive
-
-            WpfTheme.Start(StandaloneStart.Option(e.Args, "--theme", 1) ?? Settings.Get("theme", "system"));
-            L.Choice = StandaloneStart.Option(e.Args, "--language", 1) ?? Settings.Get("language", "system");
-            L.ApplyChoice();
 
             // Check the settings-window layout without the tray: FlashStashBee.exe --screenshot file.png [ms] [--about]
             if (Array.IndexOf(e.Args, "--screenshot") >= 0)
             {
+                TitleIcon.Install();
                 StandaloneStart.Run(this, e.Args, "FlashStashBee", Settings, delegate { return new SettingsWindow(Settings); });
                 return;
             }
@@ -41,6 +37,11 @@ namespace CompInfo.Wpf
 
             // No main window: the program lives in the tray and exits only through the "Exit" menu item.
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
+            TitleIcon.Install();
+            WpfTheme.Start(StandaloneStart.Option(e.Args, "--theme", 1) ?? Settings.Get("theme", "system"));
+            L.Choice = StandaloneStart.Option(e.Args, "--language", 1) ?? Settings.Get("language", "system");
+            L.ApplyChoice();
 
             tray = new TrayController(Settings);
             tray.Start();
