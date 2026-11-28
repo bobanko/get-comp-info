@@ -1,5 +1,5 @@
 # Publishes youSBee when a tag yousbee-v<version> is pushed (YOUSBEE.md). The in-app updater reads this release. The exe
-# built here goes to a GitHub Release of this repository, and the site chagear.top (chagear-site, npm run deploy)
+# built here goes to a GitHub Release of this repository, and the site chagear.top (chagear-site, pnpm run deploy)
 # downloads it from there for chagear.top/download/youSBee.exe. So users get only what Actions built from a tag,
 # which code signing also requires (CODE_SIGNING.md).
 name: Release youSBee

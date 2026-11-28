@@ -29,7 +29,7 @@ youSBee — `update-version.BAT yousbee`, коммит, тег `yousbee-vВЕР�
 FlashStashBee — так же: `update-version.BAT flashstashbee`, коммит, тег `flashstashbee-vВЕРСИЯ` и push, затем сайт.
 
 Каждый push в `main` и каждый pull request проверяет [ci.yml](.github/workflows/ci.yml): тесты PowerShell, сборка
-всех программ с проверками `app\tests`, `npm run typecheck` и `npm test` облака. Ставить тег выпуска стоит на коммит,
+всех программ с проверками `app\tests`, `pnpm run typecheck` и `pnpm test` облака. Ставить тег выпуска стоит на коммит,
 у которого эти проверки зелёные: при выпуске Actions прогоняет те же тесты, и упавшая на них версия не публикуется.
 Собранные exe каждой проверки лежат две недели в артефакте `programs-<коммит>` запуска (не подписаны).
 
@@ -132,7 +132,7 @@ GitHub Actions (`.github/workflows/release.yml`) по тегу `v*` на Windows
 
 Публиковать версии можно только так. Личные ключи консоли, в том числе ключи администраторов, публиковать не могут: потерянная флешка не позволит разослать всем свою «версию программы». Папка `tools` в архив версии не входит.
 
-Собрать архив локально для проверки: `powershell -File tools\build-release.ps1` (результат в `dist\`, папка исключена из Git). Локальный сервер разработки (`npm run dev` в `cloud`) принимает публикацию без токена: `tools\publish-release.ps1 -Package dist\comp-info-<версия>.zip -ApiUrl http://localhost:8787/api/release`.
+Собрать архив локально для проверки: `powershell -File tools\build-release.ps1` (результат в `dist\`, папка исключена из Git). Локальный сервер разработки (`pnpm run dev` в `cloud`) принимает публикацию без токена: `tools\publish-release.ps1 -Package dist\comp-info-<версия>.zip -ApiUrl http://localhost:8787/api/release`.
 
 ## Обновление в консоли
 

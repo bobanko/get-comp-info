@@ -104,7 +104,7 @@ FlashStashBee нет: по тегу `flashstashbee-vВЕРСИЯ` GitHub Actions
 ([release-flashstashbee.yml](.github/workflows/release-flashstashbee.yml)) проверяет, что тег совпадает с
 `app/FlashStashBee.version`, собирает все программы с проверками `app\tests` (они читают `bin\comp-info.exe` и
 `bin\SUSpector.exe`, поэтому одной утилиты мало) и выкладывает `FlashStashBee.exe` в GitHub Release с этим тегом.
-Сборка сайта (`chagear-site`, `npm run deploy`) скачивает exe из этого выпуска, а не с диска, поэтому пользователи
+Сборка сайта (`chagear-site`, `pnpm run deploy`) скачивает exe из этого выпуска, а не с диска, поэтому пользователи
 получают только то, что собрано на сервере GitHub из репозитория (это нужно и для подписи,
 [CODE_SIGNING.md](CODE_SIGNING.md)).
 

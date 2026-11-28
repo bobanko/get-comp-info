@@ -1,0 +1,8 @@
+# pnpm settings for this package (there are no workspace packages).
+# Install scripts run only for the packages listed here: esbuild and workerd fetch their platform binaries.
+allowBuilds:
+  esbuild: true
+  workerd: true
+# A version must be at least 7 days old (in minutes) before pnpm installs it: hijacked releases are usually
+# caught and pulled within days.
+minimumReleaseAge: 10080
