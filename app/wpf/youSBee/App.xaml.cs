@@ -10,25 +10,28 @@ namespace CompInfo.Wpf
     {
         // Only harmless UI preferences: theme, language, window place and whether it stays on top.
         // Always written App.Settings: a bare «Settings» is the comp-info.ini of the toolbox (Lang.cs).
-        public static readonly IniSettings Settings = new IniSettings("youSBee.ini", "youSBee settings", "theme", "language", "window", "pinned");
+        public static readonly IniSettings Settings = new IniSettings("youSBee.ini", "youSBee settings", "theme", "language", "window", "pinned", "updateChecked");
+        internal static readonly UpdateState Updates = new GitHubUpdateState(Settings, "youSBee", "yousbee-v");
 
         protected override void OnStartup(StartupEventArgs e)
         {
             StartupProfile.Start("youSBee", Settings);
             base.OnStartup(e);
             CrashReport.Install(this, "youSBee", "yousbee@chagear.top");
-            StandaloneStart.Run(this, e.Args, "youSBee", Settings, () => new YouSBeeWindow());
+            bool interactive = Array.IndexOf(e.Args, "--screenshot") < 0;
+            StandaloneStart.Run(this, e.Args, "youSBee", Settings, () => new YouSBeeWindow(interactive));
         }
     }
 
     public class YouSBeeWindow : StandaloneWindow
     {
-        public YouSBeeWindow() : this(new UsbView { ShowToolbar = false }, new Button(), new Button()) { }
+        public YouSBeeWindow(bool interactive = true) : this(new UsbView { ShowToolbar = false }, new Button(), new Button(),
+            new Button { Visibility = Visibility.Collapsed }, interactive) { }
 
         // «Обновить», «О программе» and the pin sit in the top right corner, so the page's own row with «Обновить» is hidden.
         // The pin is the last one, at the very edge of the window.
-        YouSBeeWindow(UsbView page, Button pin, Button refresh)
-            : base("you[SBee]", "Honey", L.T("Серийные номера флешек."), page, refresh)
+        YouSBeeWindow(UsbView page, Button pin, Button refresh, Button update, bool interactive)
+            : base("you[SBee]", "Honey", L.T("Серийные номера флешек."), page, refresh, update)
         {
             AddAtEdge(pin);
             // A small utility: the table has only a few short columns.
@@ -36,6 +39,18 @@ namespace CompInfo.Wpf
             Width = 660; Height = 380;
             MinWidth = 520; MinHeight = 320;
             About = AboutDialog;
+            CanLeave = () => !App.Updates.Installing;
+            Glyph.Label(update, Glyph.Update, L.T("Новая версия"));
+            update.Click += delegate { if (ShowAbout != null) ShowAbout(this); };
+            Action render = () =>
+            {
+                update.Visibility = App.Updates.Available == null ? Visibility.Collapsed : Visibility.Visible;
+                update.ToolTip = App.Updates.Available;
+            };
+            render();
+            App.Updates.Changed += render;
+            Closed += delegate { App.Updates.Changed -= render; };
+            if (interactive) ContentRendered += delegate { App.Updates.Start(); };
 
             // On top of other windows, so it stays visible while the number goes into a request in the browser.
             pin.SetResourceReference(StyleProperty, "IconButton");
@@ -71,9 +86,12 @@ namespace CompInfo.Wpf
 
         static AboutWindow AboutDialog()
         {
-            return new AboutWindow(new BitmapImage(new Uri("pack://application:,,,/yousbee.png")), "you[SBee]", "Honey", "yousbee@chagear.top", "yousbee",
+            var panel = new UpdatePanel(App.Updates);
+            var about = new AboutWindow(new BitmapImage(new Uri("pack://application:,,,/yousbee.png")), "you[SBee]", "Honey", "yousbee@chagear.top", "yousbee",
                 L.T("Серийные номера флешек и USB-дисков"), Sections, App.Settings.Set,
-                L.T("Чтобы номер было удобно переписать или вставить в заявку."), Icons);
+                L.T("Чтобы номер было удобно переписать или вставить в заявку."), Icons, panel);
+            about.Closing += (s, e) => { if (App.Updates.Installing) e.Cancel = true; };
+            return about;
         }
 
         // short, with an icon before every section, as «О программе» of SUSpector and HashPot
@@ -86,7 +104,7 @@ namespace CompInfo.Wpf
             L.T("Если номера нет"),
             L.T("Некоторые накопители не сообщают его Windows — тогда так и написано."),
             L.T("Только на этом компьютере"),
-            L.T("Ничего не отправляет и не меняет, только читает сведения о дисках."),
+            L.T("Данные о дисках остаются на компьютере. Для проверки версии программа обращается к GitHub."),
             L.T("Установка не нужна"),
             L.T("Один файл, работает прямо с флешки. Права администратора не нужны."),
             L.T("Клавиши"),

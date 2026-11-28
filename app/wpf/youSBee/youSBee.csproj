@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <Reference Include="System.Management" />
+    <Reference Include="System.Net.Http" />
     <Reference Include="System.Web.Extensions" />
     <!-- not used itself, but the XAML compiler loads it for System.Web.Extensions (JavaScriptSerializer of Json.cs) -->
     <Reference Include="System.Web" />
@@ -39,6 +40,7 @@
   <ItemGroup>
     <Compile Include="..\..\..\obj\YouSBeeVersion.cs" Link="Core\YouSBeeVersion.cs" />
     <Compile Include="..\..\src\Json.cs" Link="Core\Json.cs" />
+    <Compile Include="..\..\src\GitHubExeUpdate.cs" Link="Core\GitHubExeUpdate.cs" />
     <Compile Include="..\..\src\Store.cs" Link="Core\Store.cs" />
     <Compile Include="..\..\src\Identity.cs" Link="Core\Identity.cs" />
     <Compile Include="..\..\src\Machine.cs" Link="Core\Machine.cs" />
@@ -53,6 +55,8 @@
   <!-- the shared look of the WPF programs and the USB page (also for the WPF toolbox later) -->
   <ItemGroup>
     <Compile Include="..\Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
+    <Compile Include="..\Updates\UpdatePanel.cs" Link="Updates\UpdatePanel.cs" />
+    <Compile Include="..\Updates\GitHubUpdateState.cs" Link="Updates\GitHubUpdateState.cs" />
     <Page Include="..\Shared\*.xaml" Link="Shared\%(Filename)%(Extension)" />
     <Compile Include="..\Pages\UsbView.xaml.cs" Link="Pages\UsbView.xaml.cs" />
     <Page Include="..\Pages\UsbView.xaml" Link="Pages\UsbView.xaml" />

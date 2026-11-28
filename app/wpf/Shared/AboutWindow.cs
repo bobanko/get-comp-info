@@ -29,7 +29,8 @@ namespace CompInfo.Wpf
         // icons (optional) — a glyph per section, shown in the colour of the name before its heading, as in HashPot;
         // page — the program's page on the site (chagear.top/<page>/), the folder of chagear-site/public.
         public AboutContent(ImageSource picture, string name, string highlightKey, string email, string page, string subtitle, string intro,
-            string[] sections, Action<string, string> save, Action languageChanged, double textWidth, string[] icons = null)
+            string[] sections, Action<string, string> save, Action languageChanged, double textWidth, string[] icons = null,
+            FrameworkElement updates = null)
         {
             this.email = email;
             ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -64,6 +65,7 @@ namespace CompInfo.Wpf
                 (PowerShell.IsAdministrator() ? L.T(" · запущена с правами администратора") : ""), 12);
             version.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
             Text.Children.Add(version);
+            if (updates != null) Text.Children.Add(updates);
             if (!string.IsNullOrEmpty(intro)) Text.Children.Add(Paragraph(intro, 12));
             for (int i = 0; i + 1 < sections.Length; i += 2)
             {
@@ -197,7 +199,7 @@ namespace CompInfo.Wpf
         public bool LanguageChanged { get; private set; }
 
         public AboutWindow(ImageSource picture, string name, string highlightKey, string email, string page, string subtitle,
-            string[] sections, Action<string, string> save, string intro = null, string[] icons = null)
+            string[] sections, Action<string, string> save, string intro = null, string[] icons = null, FrameworkElement updates = null)
         {
             Title = L.T("О программе");
             SizeToContent = SizeToContent.WidthAndHeight;
@@ -214,7 +216,7 @@ namespace CompInfo.Wpf
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             Content = root;
             root.Children.Add(new AboutContent(picture, name, highlightKey, email, page, subtitle, intro, sections, save,
-                delegate { LanguageChanged = true; Close(); }, 460, icons));
+                delegate { LanguageChanged = true; Close(); }, 460, icons, updates));
 
             var close = new Button { Content = L.T("Закрыть"), MinWidth = 110, IsDefault = true, IsCancel = true,
                 HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
