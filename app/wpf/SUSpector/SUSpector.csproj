@@ -61,6 +61,7 @@
   <!-- the shared look of the WPF programs, the security page and the document search (also in the toolbox) -->
   <ItemGroup>
     <Compile Include="..\Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
+    <Compile Include="..\Updates\UpdatePanel.cs" Link="Updates\UpdatePanel.cs" />
     <Page Include="..\Shared\*.xaml" Link="Shared\%(Filename)%(Extension)" />
     <Compile Include="..\Pages\Files.cs" Link="Pages\Files.cs" />
     <Compile Include="..\Pages\SecurityView.xaml.cs" Link="Pages\SecurityView.xaml.cs" />

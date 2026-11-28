@@ -11,7 +11,8 @@ namespace CompInfo.Wpf
     {
         // Only harmless UI preferences: theme, language, where the file table is, window place.
         // Always written App.Settings: a bare «Settings» is the comp-info.ini of the toolbox (Lang.cs).
-        public static readonly IniSettings Settings = new IniSettings("SUSpector.ini", "SUSpector settings", "theme", "language", "layout", "view", "window");
+        public static readonly IniSettings Settings = new IniSettings("SUSpector.ini", "SUSpector settings", "theme", "language", "layout", "view", "window", "updateChecked");
+        internal static readonly SuspectorUpdates Updates = new SuspectorUpdates(Settings);
 
         protected override void OnStartup(StartupEventArgs e)
         {
@@ -24,7 +25,8 @@ namespace CompInfo.Wpf
             SecurityView.LayoutSaved = value => Settings.Set("layout", value);
             SecurityView.FileView = StandaloneStart.Option(e.Args, "--view", 1) ?? Settings.Get("view", "list");
             SecurityView.FileViewSaved = value => Settings.Set("view", value);
-            StandaloneStart.Run(this, e.Args, "SUSpector", Settings, () => new SuspectorWindow());
+            bool interactive = Array.IndexOf(e.Args, "--screenshot") < 0;
+            StandaloneStart.Run(this, e.Args, "SUSpector", Settings, () => new SuspectorWindow(interactive));
         }
     }
 
@@ -32,10 +34,10 @@ namespace CompInfo.Wpf
     {
         SearchWindow search;
 
-        public SuspectorWindow() : this(new SecurityView(), new Button(), new Button()) { }
+        public SuspectorWindow(bool interactive = true) : this(new SecurityView(), new Button(), new Button(), interactive) { }
 
         // «Поиск по документам», «Обновление» and «О программе» at the bottom right: the page has its own toolbar at the top.
-        SuspectorWindow(SecurityView page, Button find, Button update)
+        SuspectorWindow(SecurityView page, Button find, Button update, bool interactive)
             : base("[SUS]pector", "Suspector",
                 L.T("Проверка и подготовка компьютера перед внешней проверкой. Результаты остаются на этом компьютере."),
                 page, true, find, update)
@@ -46,12 +48,13 @@ namespace CompInfo.Wpf
             About = AboutDialog;
             CanLeave = page.CanLeave;
 
-            Glyph.Label(update, Glyph.Update, L.T("Обновление"));
-            update.Click += delegate
-            {
-                var dialog = new UpdateWindow { Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner };
-                dialog.ShowDialog();
-            };
+            Glyph.Label(update, Glyph.Update, L.T("Новая версия"));
+            Action render = () => update.Visibility = App.Updates.Available == null ? Visibility.Collapsed : Visibility.Visible;
+            render();
+            App.Updates.Changed += render;
+            Closed += delegate { App.Updates.Changed -= render; };
+            if (interactive) ContentRendered += delegate { App.Updates.Start(); };
+            update.Click += delegate { App.Updates.Install(this); };
             Glyph.Label(find, Glyph.Search, L.T("Поиск по документам"));
             find.Click += delegate { OpenSearch(); };
             KeyDown += (s, e) =>
@@ -83,7 +86,7 @@ namespace CompInfo.Wpf
         {
             return new AboutWindow(new BitmapImage(new Uri("pack://application:,,,/suspector.png")), "[SUS]pector", "Suspector", "suspector@chagear.top", "suspector",
                 L.T("Подготовка компьютера к внешней проверке безопасности"), Sections, App.Settings.Set,
-                L.T("Показывает, к чему придерутся на проверке, и помогает это исправить. Без вашей команды ничего не меняет."), Icons);
+                L.T("Показывает, к чему придерутся на проверке, и помогает это исправить. Без вашей команды ничего не меняет."), Icons, new UpdatePanel(App.Updates));
         }
 
         // short, as «Про програму» of HashPot: a heading and one sentence per section, an icon before each

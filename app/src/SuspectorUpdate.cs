@@ -18,11 +18,7 @@ namespace CompInfo
 
         public static JsonObject Latest()
         {
-            using (WebClient client = Client())
-            {
-                string json = client.DownloadString(ApiUrl + "/latest");
-                return Json.ParseObject(json);
-            }
+            return Json.ParseObject(DownloadSmall(ApiUrl + "/latest", 5000));
         }
 
         public static void Download(string version, string path)

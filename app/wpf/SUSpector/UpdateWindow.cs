@@ -10,6 +10,33 @@ using System.Windows.Media;
 
 namespace CompInfo.Wpf
 {
+    internal sealed class SuspectorUpdates : UpdateState
+    {
+        public JsonObject Release { get; private set; }
+        public SuspectorUpdates(IniSettings settings) : base(settings) { }
+
+        protected override async Task<string> FindNewVersion()
+        {
+            Release = null;
+            try { Release = await Task.Run(() => SuspectorUpdate.Latest()); }
+            catch (System.Net.WebException e) when ((e.Response as System.Net.HttpWebResponse)?.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                e.Response.Dispose();
+                return null;
+            }
+            string version = Release.Text("version");
+            if (!SuspectorUpdate.IsVersion(version) || !Version.TryParse(version, out var next))
+                throw new InvalidDataException(L.T("Облако вернуло недопустимый номер версии."));
+            return next > new Version(AppVersion.Text) ? version : null;
+        }
+
+        public override void Install(Window owner)
+        {
+            if (Application.Current.MainWindow is SuspectorWindow main && !main.CanLeave()) return;
+            new UpdateWindow { Owner = owner, WindowStartupLocation = WindowStartupLocation.CenterOwner }.ShowDialog();
+        }
+    }
+
     // «Обновление SUSpector» (SuspectorUpdateDialog.cs on WinForms): the version on the site, «Что нового»,
     // download with the SHA-256 check and the replacement of the running exe (SuspectorUpdate.cs), restart.
     public class UpdateWindow : Window
@@ -67,7 +94,7 @@ namespace CompInfo.Wpf
             root.Children.Add(new ScrollViewer { Content = notes, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
 
             WpfTheme.DarkTitle(this);
-            Loaded += delegate { Check(); };
+            Loaded += delegate { Check(App.Updates.Release == null || App.Updates.Failed); };
             Closing += (s, e) =>
             {
                 if (!running) return;
@@ -85,7 +112,7 @@ namespace CompInfo.Wpf
 
         static string ExePath { get { return Process.GetCurrentProcess().MainModule.FileName; } }
 
-        async void Check()
+        async void Check(bool refresh = true)
         {
             Busy(true);
             install.Visibility = restart.Visibility = Visibility.Collapsed;
@@ -93,7 +120,10 @@ namespace CompInfo.Wpf
             status.Note(Glyph.More, L.T("Проверка версии в облаке…"));
             try
             {
-                release = await Task.Run(() => SuspectorUpdate.Latest());
+                if (refresh || App.Updates.Checking) await App.Updates.Check();
+                if (App.Updates.Error != null) throw App.Updates.Error;
+                release = App.Updates.Release;
+                if (release == null) { status.Note(Glyph.Info, L.T("Опубликованных версий SUSpector пока нет.")); return; }
                 string version = release.Text("version");
                 Version current = SuspectorUpdate.ParseVersion(AppVersion.Text), latest = SuspectorUpdate.ParseVersion(version);
                 DateTimeOffset published;
