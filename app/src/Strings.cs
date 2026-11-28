@@ -729,6 +729,8 @@ namespace CompInfo
             "Серийные номера флешек.", "Серійні номери флешок.", "Serial numbers of flash drives.",
             // «О программе» of youSBee
             "Новая версия", "Нова версія", "New version",
+            "Обновление можно установить после завершения копирования.", "Оновлення можна встановити після завершення копіювання.", "The update can be installed once copying finishes.",
+            "Файлы остаются на компьютере. Для проверки версии программа обращается к GitHub.", "Файли залишаються на комп’ютері. Для перевірки версії програма звертається до GitHub.", "Files stay on this computer. The app contacts GitHub to check for updates.",
             "Обновлений нет.", "Оновлень немає.", "No updates available.",
             "Обновить до {0}", "Оновити до {0}", "Update to {0}",
             "Проверка обновлений…", "Перевірка оновлень…", "Checking for updates…",

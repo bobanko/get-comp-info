@@ -67,12 +67,13 @@ Team roles:
 
 ## Privacy policy
 
-youSBee and SUSpector automatically request public release information. Other network transfers require
+youSBee, SUSpector and FlashStashBee automatically request public release information. Other network transfers require
 a request from the user or the person installing or operating the program.
 
 In detail:
 
 - **youSBee** checks its public GitHub releases after startup and downloads updates on request. Drive information stays on the computer.
+- **FlashStashBee** checks its own GitHub releases after startup and downloads updates on request. Copied files and drive serials stay on the computer.
 - **SUSpector** checks the public release version on `chagear.top` after startup or on request. It downloads
   an update on confirmation and fetches trigger words for the document scan. Scan results stay on the computer.
 - **CHAGEAR Toolbox** keeps the collected inventory in its local `data` folder. It sends records to the cloud

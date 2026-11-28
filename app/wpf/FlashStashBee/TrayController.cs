@@ -26,7 +26,8 @@ namespace CompInfo.Wpf
         DispatcherTimer poll, blink;
         Window menuOwner;   // an invisible window: it takes focus so the WPF menu closes on a click outside
         ContextMenu trayMenu;
-        MenuItem settingsItem, pauseItem, exitItem;
+        MenuItem settingsItem, pauseItem, exitItem, updateItem;
+        int activeCopies;
         DispatcherOperation pendingMenu;
         bool menuActive, reopenMenu;
 
@@ -70,7 +71,9 @@ namespace CompInfo.Wpf
             };
             notify.MouseDoubleClick += (s, e) => { if (e.Button == Forms.MouseButtons.Left) ExitApp(); };
             notify.Visible = true;
+            App.Updates.BlockReason = () => activeCopies > 0 ? L.T("Обновление можно установить после завершения копирования.") : null;
             InitializeMenu();
+            App.Updates.Changed += UpdateMenuLabels;
 
             poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
             poll.Tick += delegate { Poll(); };
@@ -97,9 +100,15 @@ namespace CompInfo.Wpf
             new WindowInteropHelper(menuOwner).EnsureHandle();
 
             trayMenu = new ContextMenu { Placement = PlacementMode.MousePoint };
+            updateItem = Item(Glyph.Update, delegate
+            {
+                OpenSettings();
+                settingsWindow.ShowUpdateAbout();
+            });
             settingsItem = Item(Glyph.Settings, delegate { OpenSettings(); });
             pauseItem = Item(Glyph.Pause, delegate { TogglePause(); });
             exitItem = Item(Glyph.Power, delegate { ExitApp(); });
+            trayMenu.Items.Add(updateItem);
             trayMenu.Items.Add(settingsItem);
             trayMenu.Items.Add(pauseItem);
             trayMenu.Items.Add(new Separator());
@@ -118,6 +127,9 @@ namespace CompInfo.Wpf
 
         void UpdateMenuLabels()
         {
+            updateItem.Visibility = App.Updates.Available == null ? Visibility.Collapsed : Visibility.Visible;
+            updateItem.Header = L.T("Новая версия");
+            updateItem.IsEnabled = exitItem.IsEnabled = !App.Updates.Installing;
             settingsItem.Header = L.T("Настройки");
             pauseItem.Header = paused ? L.T("Возобновить") : L.T("Пауза");
             ((TextBlock)pauseItem.Icon).Text = paused ? Glyph.Play : Glyph.Pause;
@@ -177,6 +189,7 @@ namespace CompInfo.Wpf
 
         void ExitApp()
         {
+            if (App.Updates.Installing) return;
             Dispose();
             if (Application.Current != null) Application.Current.Shutdown();
         }
@@ -287,6 +300,7 @@ namespace CompInfo.Wpf
         void ProcessVolumes()
         {
             FinishCopies();
+            if (App.Updates.Installing) return;
             // Current volumes; new (or swapped) ones are copied.
             var current = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (DriveRow d in present)
@@ -323,12 +337,17 @@ namespace CompInfo.Wpf
                 if (app != null) app.Dispatcher.BeginInvoke(new Action(delegate
                 {
                     if (disposed) return;
+                    activeCopies--;
+                    App.Updates.NotifyChanged();
                     FinishCopies();
                     UpdateIcon();
                 }));
             };
             jobs[d.Letter] = job;
-            job.Start();
+            try { job.Start(); }
+            catch { jobs.Remove(d.Letter); throw; }
+            activeCopies++;
+            App.Updates.NotifyChanged();
         }
 
         static string DisplayLabel(DriveRow d)
@@ -421,6 +440,8 @@ namespace CompInfo.Wpf
         {
             if (disposed) return;
             disposed = true;
+            App.Updates.Changed -= UpdateMenuLabels;
+            App.Updates.BlockReason = null;
             if (pendingMenu != null) pendingMenu.Abort();
             if (trayMenu != null) trayMenu.IsOpen = false;
             if (poll != null) poll.Stop();

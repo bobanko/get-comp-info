@@ -11,9 +11,12 @@ namespace CompInfo.Wpf
         // Only harmless settings next to the program: theme, language, the window position and the copy options.
         public static readonly IniSettings Settings = new IniSettings("flashstashbee.ini", "FlashStashBee settings",
             "theme", "language", "window", "baseDir", "maxSizeOn", "maxSizeGb", "maxFileOn", "maxFileMb", "stubs",
-            "extensions", "extensionsExclude", "zip", "excludeSerials");
+            "extensions", "extensionsExclude", "zip", "excludeSerials", "updateChecked");
+        internal const string RestartArgument = "--after-update";
+        internal static readonly GitHubUpdateState Updates = new GitHubUpdateState(Settings, "FlashStashBee", "flashstashbee-v", RestartArgument);
 
         Mutex single;
+        bool ownsMutex;
         TrayController tray;
 
         protected override void OnStartup(StartupEventArgs e)
@@ -31,9 +34,10 @@ namespace CompInfo.Wpf
             }
 
             // One instance in the tray per user.
-            bool created;
-            single = new Mutex(true, "CHAGEAR.flashstashbee.single", out created);
-            if (!created) { Shutdown(); return; }
+            single = new Mutex(false, "CHAGEAR.flashstashbee.single");
+            try { ownsMutex = single.WaitOne(Array.IndexOf(e.Args, RestartArgument) >= 0 ? 15000 : 0); }
+            catch (AbandonedMutexException) { ownsMutex = true; }
+            if (!ownsMutex) { Shutdown(); return; }
 
             // No main window: the program lives in the tray and exits only through the "Exit" menu item.
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -45,12 +49,14 @@ namespace CompInfo.Wpf
 
             tray = new TrayController(Settings);
             tray.Start();
+            Dispatcher.BeginInvoke(new Action(Updates.Start), System.Windows.Threading.DispatcherPriority.Background);
         }
 
         protected override void OnExit(ExitEventArgs e)
         {
             if (tray != null) tray.Dispose();
-            if (single != null) { try { single.ReleaseMutex(); } catch (Exception) { } single.Dispose(); }
+            if (ownsMutex) single.ReleaseMutex();
+            if (single != null) single.Dispose();
             base.OnExit(e);
         }
     }

@@ -15,6 +15,7 @@ namespace CompInfo.Wpf
     public class SettingsWindow : StandaloneWindow
     {
         readonly IniSettings settings;
+        AboutWindow openAbout;
 
         // The settings changed — the tray controller re-reads them.
         public event Action SettingsChanged;
@@ -484,12 +485,17 @@ namespace CompInfo.Wpf
 
         // ---------- About ----------
 
+        internal void ShowUpdateAbout() { ShowAboutHandler(this); }
+
         void ShowAboutHandler(StandaloneWindow owner)
         {
+            if (openAbout != null) { openAbout.Activate(); return; }
             AboutWindow about = About();
-            about.Owner = this;
+            openAbout = about;
+            about.Owner = owner;
             about.WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            about.ShowDialog();
+            try { about.ShowDialog(); }
+            finally { openAbout = null; }
             if (about.LanguageChanged)
             {
                 L.ApplyChoice();
@@ -501,13 +507,15 @@ namespace CompInfo.Wpf
 
         AboutWindow AboutDialog()
         {
-            return new AboutWindow(
+            var about = new AboutWindow(
                 new BitmapImage(new Uri("pack://application:,,,/flashstashbee.png")),
                 "Flash[Stash]Bee", "Violet", "flashstashbee@chagear.top", "FlashStashBee",
                 L.T("Фоновая утилита: копирует вставленную флешку в папку на диске."),
                 Sections, settings.Set,
                 L.T("Висит в трее. Вставили флешку — её содержимое само копируется в папку на диске."),
-                Icons);
+                Icons, new UpdatePanel(App.Updates));
+            about.Closing += (s, e) => { if (App.Updates.Installing) e.Cancel = true; };
+            return about;
         }
 
         static readonly string[] Icons = { Glyph.Usb, Glyph.Folder, Glyph.Shield, Glyph.Info };
@@ -525,7 +533,7 @@ namespace CompInfo.Wpf
                     L.T("Безопасность"),
                     L.T("Копирует только тома, вставленные после запуска. Уже стоявшие при старте не трогает. Ненужные флешки можно внести в чёрный список в настройках."),
                     L.T("Только на этом компьютере"),
-                    L.T("Ничего не отправляет в сеть — просто копирует файлы на диск."),
+                    L.T("Файлы остаются на компьютере. Для проверки версии программа обращается к GitHub."),
                 };
             }
         }

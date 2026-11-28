@@ -54,7 +54,8 @@ namespace CompInfo
             Run("standalone SUSpector", StandaloneSuspector);
             Run("toolbox sections", ToolboxSections);
             Run("SUSpector update install", SuspectorInstall);
-            Run("youSBee GitHub releases and portable update", YouSBeeUpdate);
+            Run("youSBee GitHub releases and portable update", delegate { PortableUpdate("youSBee", "yousbee-v", "flashstashbee-v"); });
+            Run("FlashStashBee GitHub releases and portable update", delegate { PortableUpdate("FlashStashBee", "flashstashbee-v", "yousbee-v"); });
             Run("record differences and merge", Differences);
             Run("program files and versions", ProgramFiles);
             Run("program update install", InstallRelease);
@@ -913,12 +914,12 @@ namespace CompInfo
             finally { Directory.Delete(dir, true); }
         }
 
-        static void YouSBeeUpdate()
+        static void PortableUpdate(string product, string prefix, string otherPrefix)
         {
             string dir = TempDir();
             try
             {
-                string target = Path.Combine(dir, "youSBee (1).exe"), next = Path.Combine(dir, "next.exe");
+                string target = Path.Combine(dir, product + " (1).exe"), next = Path.Combine(dir, "next.exe");
                 const string current = "2026.11.25.1", newer = "2026.11.25.10";
                 using (var compiler = new Microsoft.CSharp.CSharpCodeProvider())
                 {
@@ -926,23 +927,23 @@ namespace CompInfo
                     {
                         string version = path == target ? current : newer;
                         var options = new System.CodeDom.Compiler.CompilerParameters { OutputAssembly = path, GenerateExecutable = true };
-                        string source = "using System.Reflection; [assembly:AssemblyProduct(\"youSBee\")] " +
+                        string source = "using System.Reflection; [assembly:AssemblyProduct(\"" + product + "\")] " +
                             "[assembly:AssemblyInformationalVersion(\"" + version + "\")] class Program { static void Main() {} }";
                         if (compiler.CompileAssemblyFromSource(options, source).Errors.HasErrors) throw new Exception("fixture build failed");
                     }
                 }
                 byte[] bytes = File.ReadAllBytes(next);
                 string expected = SuspectorUpdate.Sha256(next), original = SuspectorUpdate.Sha256(target);
-                var client = new GitHubExeUpdate("youSBee", "yousbee-v", current);
-                var row = Json.ParseObject("{\"draft\":false,\"prerelease\":false,\"assets\":[{\"name\":\"youSBee.exe\",\"state\":\"uploaded\",\"size\":" +
+                var client = new GitHubExeUpdate(product, prefix, current);
+                var row = Json.ParseObject("{\"draft\":false,\"prerelease\":false,\"assets\":[{\"name\":\"" + product + ".exe\",\"state\":\"uploaded\",\"size\":" +
                     bytes.Length + ",\"digest\":\"sha256:" + expected + "\"}]}");
                 var rows = new[] { row };
-                foreach (string tag in new[] { "flashstashbee-v" + newer, "yousbee-v" + current, "yousbee-vbad" })
+                foreach (string tag in new[] { otherPrefix + newer, prefix + current, prefix + "bad" })
                 {
                     row["tag_name"] = tag;
                     Check(client.Select(rows, null) == null, "ignore tag " + tag);
                 }
-                row["tag_name"] = "yousbee-v" + newer;
+                row["tag_name"] = prefix + newer;
                 row["prerelease"] = true;
                 Check(client.Select(rows, null) == null, "ignore preview");
                 row["prerelease"] = false;
@@ -959,7 +960,7 @@ namespace CompInfo
                 bool restarted = false;
                 client.Install(release, bytes, target, delegate (string path) { restarted = path == target; });
                 Check(restarted && SuspectorUpdate.Sha256(target) == expected, "update renamed portable exe in place");
-                new GitHubExeUpdate("youSBee", "yousbee-v", newer).CleanPrevious(target);
+                new GitHubExeUpdate(product, prefix, newer).CleanPrevious(target);
                 Check(Directory.GetFiles(dir).Length == 2, "clean previous version and staged files");
             }
             finally { Directory.Delete(dir, true); }

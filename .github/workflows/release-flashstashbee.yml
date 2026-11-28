@@ -1,5 +1,5 @@
-# Publishes FlashStashBee when a tag flashstashbee-v<version> is pushed (FLASHSTASHBEE.md). FlashStashBee has no
-# cloud and no updater: the exe built here goes to a GitHub Release of this repository, and the site chagear.top
+# Publishes FlashStashBee when a tag flashstashbee-v<version> is pushed (FLASHSTASHBEE.md). The in-app updater
+# reads GitHub Releases. The exe built here goes to a GitHub Release of this repository, and the site chagear.top
 # (chagear-site, npm run deploy) downloads it from there for chagear.top/download/FlashStashBee.exe. So users get only
 # what Actions built from a tag, which code signing also requires (CODE_SIGNING.md) — the main way to clear SmartScreen
 # and antivirus heuristics for a utility that copies flash drives by itself.

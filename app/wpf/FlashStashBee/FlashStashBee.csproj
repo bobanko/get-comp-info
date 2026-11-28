@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <Reference Include="System.Management" />
+    <Reference Include="System.Net.Http" />
     <Reference Include="System.Web.Extensions" />
     <Reference Include="System.Web" />
     <Reference Include="System.IO.Compression" />
@@ -41,6 +42,7 @@
   <ItemGroup>
     <Compile Include="..\..\..\obj\FlashStashBeeVersion.cs" Link="Core\FlashStashBeeVersion.cs" />
     <Compile Include="..\..\src\Json.cs" Link="Core\Json.cs" />
+    <Compile Include="..\..\src\GitHubExeUpdate.cs" Link="Core\GitHubExeUpdate.cs" />
     <Compile Include="..\..\src\Store.cs" Link="Core\Store.cs" />
     <Compile Include="..\..\src\Identity.cs" Link="Core\Identity.cs" />
     <Compile Include="..\..\src\Machine.cs" Link="Core\Machine.cs" />
@@ -55,6 +57,8 @@
   <!-- the shared look of the WPF programs -->
   <ItemGroup>
     <Compile Include="..\Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
+    <Compile Include="..\Updates\UpdatePanel.cs" Link="Updates\UpdatePanel.cs" />
+    <Compile Include="..\Updates\GitHubUpdateState.cs" Link="Updates\GitHubUpdateState.cs" />
     <Page Include="..\Shared\*.xaml" Link="Shared\%(Filename)%(Extension)" />
   </ItemGroup>
 
