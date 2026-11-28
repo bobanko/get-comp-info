@@ -949,6 +949,9 @@ namespace CompInfo
                 row["prerelease"] = false;
                 var release = client.Select(rows, null);
                 Check(release != null && release.VersionText == newer, "find newer product release");
+                var unfinished = Json.ParseObject("{\"tag_name\":\"" + prefix + "2026.11.26.1\",\"draft\":false,\"prerelease\":false,\"assets\":[]}");
+                var picked = client.Select(new object[] { unfinished, row }, null);
+                Check(picked != null && picked.VersionText == newer, "skip a newer release without the exe");
                 release.Digest = new string('0', 64);
                 try { client.Install(release, bytes, target, delegate { }); Check(false, "reject corrupt download"); }
                 catch (InvalidDataException) { }

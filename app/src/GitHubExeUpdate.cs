@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Net.Http;
 using System.Security.Cryptography;
@@ -33,6 +34,8 @@ namespace CompInfo
 
         HttpClient Client(int timeout)
         {
+            // Without a TargetFrameworkAttribute (the csproj turns it off) .NET Framework may keep TLS 1.0, which GitHub refuses.
+            System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
             var client = new HttpClient { Timeout = TimeSpan.FromSeconds(timeout), MaxResponseContentBufferSize = MaxExeBytes };
             client.DefaultRequestHeaders.UserAgent.ParseAdd(product);
             return client;
@@ -61,8 +64,10 @@ namespace CompInfo
 
         internal Release Select(IList rows, Release best)
         {
-            foreach (JsonObject row in rows)
+            foreach (object item in rows)
             {
+                var row = item as JsonObject;
+                if (row == null) continue;
                 string tag = row.Text("tag_name") ?? "";
                 if (!Equals(row["draft"], false) || !Equals(row["prerelease"], false) ||
                     !tag.StartsWith(tagPrefix, StringComparison.Ordinal)) continue;
@@ -71,22 +76,22 @@ namespace CompInfo
                 if (!Regex.IsMatch(text, @"\A[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+\z") ||
                     !Version.TryParse(text, out version) || version <= installed ||
                     (best != null && version <= new Version(best.VersionText))) continue;
-                var assets = row["assets"] as IList;
-                if (assets == null) throw new InvalidDataException();
+                // A release without a verifiable exe (still uploading, made by hand) is skipped rather than failing the
+                // whole check: an older complete release is still offered. Install verifies the bytes either way.
                 Release candidate = null;
-                foreach (JsonObject asset in assets)
+                foreach (object entry in row["assets"] as IList ?? new object[0])
                 {
-                    if (asset.Text("name") != product + ".exe" || asset.Text("state") != "uploaded") continue;
+                    var asset = entry as JsonObject;
+                    if (asset == null || asset.Text("name") != product + ".exe" || asset.Text("state") != "uploaded") continue;
                     string digest = asset.Text("digest") ?? "";
                     int size;
-                    if (!Regex.IsMatch(digest, @"\Asha256:[a-fA-F0-9]{64}\z") ||
-                        !int.TryParse(asset.Text("size"), out size) || size <= 0 || size > MaxExeBytes)
-                        throw new InvalidDataException();
-                    candidate = new Release { Tag = tag, VersionText = text, Digest = digest.Substring(7), Size = size };
+                    if (Regex.IsMatch(digest, @"\Asha256:[a-fA-F0-9]{64}\z") &&
+                        int.TryParse(asset.Text("size"), NumberStyles.None, CultureInfo.InvariantCulture, out size) &&
+                        size > 0 && size <= MaxExeBytes)
+                        candidate = new Release { Tag = tag, VersionText = text, Digest = digest.Substring(7), Size = size };
                     break;
                 }
-                if (candidate == null) throw new InvalidDataException();
-                best = candidate;
+                if (candidate != null) best = candidate;
             }
             return best;
         }
