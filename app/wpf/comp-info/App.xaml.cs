@@ -10,8 +10,10 @@ namespace CompInfo.Wpf
     {
         protected override void OnStartup(StartupEventArgs e)
         {
-            base.OnStartup(e);
             string[] args = e.Args;
+            string shot = StandaloneStart.Option(args, "--screenshot", 1);
+            if (shot == null) StartupProfile.Start("comp-info");
+            base.OnStartup(e);
             // Until the main window is shown, a message must not become the "main window" and end the program on closing.
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             Dialog.AppTitle = L.T("CHAGEAR Тулбокс");
@@ -25,12 +27,12 @@ namespace CompInfo.Wpf
             ProgramUpdate.RemoveLeftovers();
 
             // comp-info.ini of this copy (Settings of Lang.cs), shared with comp-info.exe.
-            WpfTheme.Start(StandaloneStart.Option(args, "--theme", 1) ?? Settings.Get("theme", "system"));
-            L.Choice = StandaloneStart.Option(args, "--language", 1) ?? Settings.Get("language", "system");
+            var preferences = Settings.Snapshot();
+            WpfTheme.Start(StandaloneStart.Option(args, "--theme", 1) ?? preferences("theme", "system"));
+            L.Choice = StandaloneStart.Option(args, "--language", 1) ?? preferences("language", "system");
             L.ApplyChoice();
-            ToolboxWindow.ColorBlind = (StandaloneStart.Option(args, "--colorblind", 1) ?? Settings.Get("colorblind", "off")) == "on";
+            ToolboxWindow.ColorBlind = (StandaloneStart.Option(args, "--colorblind", 1) ?? preferences("colorblind", "off")) == "on";
 
-            string shot = StandaloneStart.Option(args, "--screenshot", 1);
             if (shot != null) { CollectView.AutoSave = false; Screenshot(shot, StandaloneStart.Option(args, "--screenshot", 2), StandaloneStart.Option(args, "--screenshot", 3)); return; }
 
             // Started with administrator rights to finish a change filled in the copy without them.

@@ -102,8 +102,19 @@ namespace CompInfo
 
         public static string Get(string name, string fallback)
         {
+            return GetValue(Read(), name, fallback);
+        }
+
+        internal static Func<string, string, string> Snapshot()
+        {
+            Dictionary<string, string> values = Read();
+            return (name, fallback) => GetValue(values, name, fallback);
+        }
+
+        static string GetValue(Dictionary<string, string> values, string name, string fallback)
+        {
             string v;
-            return Read().TryGetValue(name, out v) && v.Length > 0 ? v : fallback;
+            return values.TryGetValue(name, out v) && v.Length > 0 ? v : fallback;
         }
 
         public static void Set(string name, string value)

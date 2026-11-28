@@ -17,6 +17,7 @@ namespace CompInfo.Wpf
         public string Key, Title, NavTitle, Description, Icon, IconKey;
         public bool NeedsAdmin, NeedsInternet, Bottom;
         public Func<FrameworkElement> Create;
+        public Func<string> Describe;
         FrameworkElement view;
 
         public FrameworkElement View { get { return view ?? (view = Create()); } }
@@ -105,13 +106,16 @@ namespace CompInfo.Wpf
             Loaded += delegate
             {
                 Section start = Find(startPage ?? "") ?? sections[0];
-                var resumable = start.View as Resumable;
-                if (Handoff != null && resumable != null) resumable.Resume(Handoff);
+                if (Handoff != null && start.View is Resumable resumable) resumable.Resume(Handoff);
                 Handoff = null;
                 Open(start);
-                // The record of this computer is read and saved right after the start, whatever section opens first.
-                var collect = Find("collect").View as CollectView;
-                if (collect != null && start.Key != "collect") collect.StartInBackground();
+                // Let the selected page render before building the collection page in the background.
+                if (start.Key != "collect")
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (IsLoaded && !Replaced && Find("collect").View is CollectView collect)
+                            collect.StartInBackground();
+                    }), System.Windows.Threading.DispatcherPriority.Background);
             };
         }
 
@@ -166,7 +170,6 @@ namespace CompInfo.Wpf
         // of their own when needed.
         static List<Section> Sections(ToolboxWindow window)
         {
-            ComputerPolicy policy = ComputerPolicy.Load();
             var list = new List<Section>
             {
                 new Section { Key = "collect", Title = L.T("Сбор информации о компьютере"), NavTitle = L.T("Сбор информации"), Icon = Glyph.Computer,
@@ -179,8 +182,12 @@ namespace CompInfo.Wpf
                     Description = L.T("IP-адрес, маска, шлюз и DNS проводного адаптера по профилям корпусов из облака, или автоматическая настройка (DHCP).") },
                 new Section { Key = "name", Title = L.T("Имя компьютера"), Icon = Glyph.Tag, NeedsAdmin = true,
                     Create = () => new ComputerView(false) { RestartAsAdministrator = window.RestartAsAdministrator },
-                    Description = L.T("Переименование по правилам: ") + policy.InternetPrefix + "-" + policy.UnitCode + L.T("-… для интернета, ") +
-                        policy.DomainPrefix + "-" + policy.UnitCode + L.T("-… для доменной сети. После изменения нужна перезагрузка.") },
+                    Describe = () =>
+                    {
+                        ComputerPolicy policy = ComputerPolicy.Load();
+                        return L.T("Переименование по правилам: ") + policy.InternetPrefix + "-" + policy.UnitCode + L.T("-… для интернета, ") +
+                            policy.DomainPrefix + "-" + policy.UnitCode + L.T("-… для доменной сети. После изменения нужна перезагрузка.");
+                    } },
                 new Section { Key = "ping", Title = L.T("Быстрый ping"), Icon = Glyph.Ping, Create = () => new PingView(),
                     Description = L.T("Свой IP, шлюз, DNS, затем домен (в сети корпуса) или интернет. Один запрос на узел, до 2 секунд, остановка при первом сбое.") },
                 new Section { Key = "search", Title = L.T("Поиск по документам"), NavTitle = L.T("Поиск документов"), Icon = Glyph.Search, Create = () => new SearchView(),
@@ -215,7 +222,7 @@ namespace CompInfo.Wpf
                 current = s;
                 host.Content = s.View;
                 title.Text = s.Title;
-                description.Text = s.Description;
+                description.Text = s.Describe == null ? s.Description : s.Describe();
                 foreach (KeyValuePair<Section, Button> pair in items) Mark(pair.Key, pair.Value, pair.Key == s);
             }
             if (s.Page != null) Dispatcher.BeginInvoke(new Action(() => s.Page.Opened()), System.Windows.Threading.DispatcherPriority.Loaded);
