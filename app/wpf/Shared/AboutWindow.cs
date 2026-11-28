@@ -64,8 +64,17 @@ namespace CompInfo.Wpf
             var version = Paragraph(L.T("Версия ") + AppVersion.Text +
                 (PowerShell.IsAdministrator() ? L.T(" · запущена с правами администратора") : ""), 12);
             version.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
-            Text.Children.Add(version);
-            if (updates != null) Text.Children.Add(updates);
+            if (updates == null) Text.Children.Add(version);
+            else
+            {
+                // the update check sits on the version line: its result and buttons right after the number
+                version.Margin = new Thickness(0);
+                version.VerticalAlignment = updates.VerticalAlignment = VerticalAlignment.Center;
+                var line = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
+                line.Children.Add(version);
+                line.Children.Add(updates);
+                Text.Children.Add(line);
+            }
             if (!string.IsNullOrEmpty(intro)) Text.Children.Add(Paragraph(intro, 12));
             for (int i = 0; i + 1 < sections.Length; i += 2)
             {

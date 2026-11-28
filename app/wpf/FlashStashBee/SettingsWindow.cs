@@ -23,12 +23,17 @@ namespace CompInfo.Wpf
         public event Action ReopenRequested;
 
         public SettingsWindow(IniSettings settings)
-            : this(settings, new StackPanel()) { }
+            : this(settings, new StackPanel(), NewVersionButton.Create(App.Updates, () =>
+                settings.Get(TrayController.AutoUpdateKey, "on") == "on"
+                    ? L.T("Установится автоматически, когда окно настроек будет закрыто.")
+                    : L.T("Открыть «О программе», чтобы обновить"))) { }
 
-        SettingsWindow(IniSettings settings, StackPanel page)
-            : base("Flash[Stash]Bee", "Violet", L.T("Копирует вставленную флешку в папку на диске."), page)
+        // «Доступна версия X» (in green, only when there is one) to the left of «О программе».
+        SettingsWindow(IniSettings settings, StackPanel page, Button newVersion)
+            : base("Flash[Stash]Bee", "Violet", L.T("Копирует вставленную флешку в папку на диске."), page, newVersion)
         {
             this.settings = settings;
+            newVersion.Click += delegate { ShowAboutHandler(this); };
             // Fixed width, height follows the content (no point letting the user stretch it); not resizable.
             Width = 640;
             SizeToContent = SizeToContent.Height;
@@ -55,6 +60,10 @@ namespace CompInfo.Wpf
             page.Children.Add(Section(Glyph.Package, CheckRow("zip",
                 L.T("Упаковывать скопированное в ZIP"),
                 L.T("Каждая флешка — один zip-файл без сжатия; папка после упаковки удаляется."))));
+
+            page.Children.Add(Section(Glyph.Update, CheckRow(TrayController.AutoUpdateKey,
+                L.T("Устанавливать обновления автоматически"),
+                L.T("Новая версия ставится сама, когда окно настроек закрыто и ничего не копируется."), "on")));
 
             page.Children.Add(Section(Glyph.Power, AutostartRow()));
 

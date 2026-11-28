@@ -26,12 +26,12 @@ namespace CompInfo.Wpf
     public class YouSBeeWindow : StandaloneWindow
     {
         public YouSBeeWindow(bool interactive = true) : this(new UsbView { ShowToolbar = false }, new Button(), new Button(),
-            new Button { Visibility = Visibility.Collapsed }, interactive) { }
+            NewVersionButton.Create(App.Updates, () => L.T("Открыть «О программе», чтобы обновить")), interactive) { }
 
-        // «Обновить», «О программе» and the pin sit in the top right corner, so the page's own row with «Обновить» is hidden.
-        // The pin is the last one, at the very edge of the window.
+        // «Доступна версия» (in green, only when there is one), «Обновить», «О программе» and the pin sit in the top right
+        // corner, so the page's own row with «Обновить» is hidden. The pin is the last one, at the very edge of the window.
         YouSBeeWindow(UsbView page, Button pin, Button refresh, Button update, bool interactive)
-            : base("you[SBee]", "Honey", L.T("Серийные номера флешек."), page, refresh, update)
+            : base("you[SBee]", "Honey", L.T("Серийные номера флешек."), page, update, refresh)
         {
             AddAtEdge(pin);
             // A small utility: the table has only a few short columns.
@@ -40,16 +40,7 @@ namespace CompInfo.Wpf
             MinWidth = 520; MinHeight = 320;
             About = AboutDialog;
             CanLeave = () => !App.Updates.Installing;
-            Glyph.Label(update, Glyph.Update, L.T("Новая версия"));
             update.Click += delegate { if (ShowAbout != null) ShowAbout(this); };
-            Action render = () =>
-            {
-                update.Visibility = App.Updates.Available == null ? Visibility.Collapsed : Visibility.Visible;
-                update.ToolTip = App.Updates.Available;
-            };
-            render();
-            App.Updates.Changed += render;
-            Closed += delegate { App.Updates.Changed -= render; };
             if (interactive) ContentRendered += delegate { App.Updates.Start(); };
 
             // On top of other windows, so it stays visible while the number goes into a request in the browser.

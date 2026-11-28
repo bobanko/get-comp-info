@@ -74,6 +74,7 @@ namespace CompInfo.Wpf
             App.Updates.BlockReason = () => activeCopies > 0 ? L.T("Обновление можно установить после завершения копирования.") : null;
             InitializeMenu();
             App.Updates.Changed += UpdateMenuLabels;
+            StartAutoUpdate();
 
             poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
             poll.Tick += delegate { Poll(); };
@@ -176,15 +177,62 @@ namespace CompInfo.Wpf
             UpdateIcon();
         }
 
-        void OpenSettings()
+        internal void OpenSettings()
         {
-            if (settingsWindow != null) { settingsWindow.Activate(); return; }
+            if (disposed) return;
+            if (settingsWindow != null)
+            {
+                if (settingsWindow.WindowState == WindowState.Minimized) settingsWindow.WindowState = WindowState.Normal;
+                settingsWindow.Activate();
+                return;
+            }
             settingsWindow = new SettingsWindow(settings);
             settingsWindow.SettingsChanged += delegate { opts = ArchiveOptions.From(settings); LoadExcluded(); EnsureBaseDir(); };
             settingsWindow.ReopenRequested += delegate { Application.Current.Dispatcher.BeginInvoke(new Action(OpenSettings)); };
-            settingsWindow.Closed += delegate { settingsWindow = null; };
+            // after the language-change reopen (queued earlier), so a reopened window still holds the update back
+            settingsWindow.Closed += delegate
+            {
+                settingsWindow = null;
+                Application.Current.Dispatcher.BeginInvoke(new Action(TryAutoUpdate), DispatcherPriority.Background);
+            };
             settingsWindow.Show();
             settingsWindow.Activate();
+            // the window shows whether there is a new version: look again unless a check was just made
+            _ = App.Updates.CheckIfStale(TimeSpan.FromMinutes(10));
+        }
+
+        // ---------- automatic update ----------
+
+        // On by default. A new version is installed quietly when nobody can notice the restart: the settings window is
+        // closed, the menu is not open and nothing is being copied. The tray program then restarts as the new version.
+        internal const string AutoUpdateKey = "autoUpdate";
+        DispatcherTimer updateTimer;
+        bool autoInstalling;
+        string autoFailed;   // a version whose quiet install failed: not retried in a loop, «О программе» still offers it
+
+        void StartAutoUpdate()
+        {
+            App.Updates.Changed += TryAutoUpdate;
+            // weeks in the tray: look for a new version every few hours, not only at startup
+            updateTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(30) };
+            updateTimer.Tick += delegate
+            {
+                if (disposed) return;
+                _ = App.Updates.CheckIfStale(TimeSpan.FromHours(6));
+                TryAutoUpdate();   // also a version found while the window or the menu was open
+            };
+            updateTimer.Start();
+        }
+
+        async void TryAutoUpdate()
+        {
+            string version = App.Updates.Available;
+            if (disposed || autoInstalling || version == null || version == autoFailed || settingsWindow != null || menuActive ||
+                App.Updates.Checking || App.Updates.Installing || App.Updates.InstallBlocked != null ||
+                settings.Get(AutoUpdateKey, "on") != "on") return;
+            autoInstalling = true;
+            try { if (!await App.Updates.InstallQuietly()) autoFailed = version; }
+            finally { autoInstalling = false; }
         }
 
         void ExitApp()
@@ -441,6 +489,8 @@ namespace CompInfo.Wpf
             if (disposed) return;
             disposed = true;
             App.Updates.Changed -= UpdateMenuLabels;
+            App.Updates.Changed -= TryAutoUpdate;
+            if (updateTimer != null) updateTimer.Stop();
             App.Updates.BlockReason = null;
             if (pendingMenu != null) pendingMenu.Abort();
             if (trayMenu != null) trayMenu.IsOpen = false;

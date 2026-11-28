@@ -7,17 +7,21 @@ namespace CompInfo.Wpf
     // Standalone programs distributed as GitHub Release assets.
     internal sealed class GitHubUpdateState : UpdateState
     {
-        readonly string product, restartArguments;
+        readonly string product, restartArguments, interactiveRestartArguments;
         readonly GitHubExeUpdate source;
         GitHubExeUpdate.Release latest;
         public Func<string> BlockReason { get; set; }
         public override string InstallBlocked { get { return BlockReason?.Invoke(); } }
 
-        public GitHubUpdateState(IniSettings settings, string product, string tag, string restartArguments = "")
+        // restartArguments — for the new copy after a quiet (automatic) update; interactiveRestartArguments — after the user
+        // installed it from «О программе» (FlashStashBee then opens its settings again).
+        public GitHubUpdateState(IniSettings settings, string product, string tag, string restartArguments = "",
+            string interactiveRestartArguments = null)
             : base(settings)
         {
             this.product = product;
             this.restartArguments = restartArguments;
+            this.interactiveRestartArguments = interactiveRestartArguments ?? restartArguments;
             source = new GitHubExeUpdate(product, tag, AppVersion.Text);
         }
 
@@ -41,7 +45,7 @@ namespace CompInfo.Wpf
             bool restarted = false;
             try
             {
-                await Task.Run(() => source.DownloadAndRestart(latest, Fmt.ExePath, restartArguments));
+                await Task.Run(() => source.DownloadAndRestart(latest, Fmt.ExePath, interactiveRestartArguments));
                 restarted = true;
             }
             catch (Exception e)
@@ -51,6 +55,24 @@ namespace CompInfo.Wpf
             }
             finally { Installing = false; owner.IsEnabled = true; NotifyChanged(); }
             if (restarted) Application.Current.Shutdown();
+        }
+
+        // Without questions or messages (FlashStashBee in the tray): false if it could not, the program keeps running.
+        public async Task<bool> InstallQuietly()
+        {
+            if (Available == null || Checking || Installing || InstallBlocked != null) return false;
+            Installing = true;
+            NotifyChanged();
+            bool restarted = false;
+            try
+            {
+                await Task.Run(() => source.DownloadAndRestart(latest, Fmt.ExePath, restartArguments));
+                restarted = true;
+            }
+            catch (Exception) { }
+            finally { Installing = false; NotifyChanged(); }
+            if (restarted) Application.Current.Shutdown();
+            return restarted;
         }
     }
 }

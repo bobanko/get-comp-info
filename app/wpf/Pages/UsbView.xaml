@@ -148,8 +148,8 @@
             <Button x:Name="Copy" Style="{StaticResource CopyButton}" ToolTip="{Binding CopyTip}" AutomationProperties.Name="{Binding CopyText}"
                     Click="Copy_Click">
                 <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="CopyLabel" Text="{Binding CopyText}" VerticalAlignment="Center" Margin="0,0,8,1" />
                     <TextBlock x:Name="CopyIcon" Text="&#xE8C8;" FontFamily="{StaticResource IconFont}" FontSize="14" VerticalAlignment="Center" />
-                    <TextBlock x:Name="CopyLabel" Text="{Binding CopyText}" VerticalAlignment="Center" Margin="8,0,0,1" />
                 </StackPanel>
             </Button>
             <DataTemplate.Triggers>

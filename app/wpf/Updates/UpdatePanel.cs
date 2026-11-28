@@ -23,6 +23,8 @@ namespace CompInfo.Wpf
         public bool Installing { get; protected set; }
         public string Available { get; private set; }
         public Exception Error { get; private set; }
+        // the last successful check (UTC), also one remembered from an earlier run
+        public DateTime LastChecked { get; private set; }
         public event Action Changed;
         public void NotifyChanged() { Changed?.Invoke(); }
 
@@ -37,10 +39,18 @@ namespace CompInfo.Wpf
                 ticks <= DateTime.UtcNow.Ticks && ticks >= DateTime.UtcNow.AddHours(-6).Ticks)
             {
                 Checked = true;
+                LastChecked = new DateTime(ticks, DateTimeKind.Utc);
                 Changed?.Invoke();
                 return;
             }
             _ = Check();
+        }
+
+        // A check unless a successful one is fresher than maxAge (opening a window should not hit GitHub every time).
+        public Task CheckIfStale(TimeSpan maxAge)
+        {
+            if (Checking || Installing || (Checked && !Failed && DateTime.UtcNow - LastChecked < maxAge)) return pending ?? Task.CompletedTask;
+            return Check();
         }
 
         public Task Check()
@@ -58,6 +68,7 @@ namespace CompInfo.Wpf
             {
                 Available = await FindNewVersion();
                 Checked = true;
+                LastChecked = DateTime.UtcNow;
                 Failed = false;
                 Error = null;
                 settings.Set("updateChecked", Available == null
@@ -75,39 +86,80 @@ namespace CompInfo.Wpf
 
     }
 
-    internal sealed class UpdatePanel : StackPanel
+    // The tail of the version line in «О программе»: «Версия … · ✓ У вас последняя версия ⟳».
+    // After a check the button gets a shorter label, so the line stays short.
+    internal sealed class UpdatePanel : WrapPanel
     {
         public UpdatePanel(UpdateState updates)
         {
-            Margin = new Thickness(0, 0, 0, 12);
-            var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
-            var actions = new WrapPanel();
+            Margin = new Thickness(4, 0, 0, 0);
+            var mark = Glyph.Block(Glyph.Check, 13, "Muted");
+            mark.Margin = new Thickness(6, 1, 6, 0);   // the icon font sits 1 px high next to Segoe UI
+            var status = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
+            status.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            var install = new Button();
             var check = new Button();
-            var install = new Button { Margin = new Thickness(0, 0, 6, 0) };
+            // even vertical padding (the Link style has 5/6): the label sits on the same line as the texts beside it
+            foreach (var b in new[] { install, check })
+            {
+                b.SetResourceReference(StyleProperty, "Link");
+                b.VerticalAlignment = VerticalAlignment.Center;
+                b.Padding = new Thickness(9, 5, 9, 5);
+            }
+            Children.Add(mark);
             Children.Add(status);
-            Children.Add(actions);
-            actions.Children.Add(install);
-            actions.Children.Add(check);
+            Children.Add(install);
+            Children.Add(check);
             check.Click += async delegate { await updates.Check(); };
             install.Click += delegate { updates.Install(Window.GetWindow(this)); };
             void Render()
             {
                 string version = updates.Available;
+                bool latest = updates.Checked && !updates.Failed && version == null;
                 status.Text = updates.Installing ? L.T("Установка обновления…") :
                     updates.Checking ? L.T("Проверка обновлений…") :
                     updates.Failed ? L.T("Не удалось проверить обновления.") :
-                    version != null ? updates.InstallBlocked ?? (L.T("Доступна новая версия программы ") + version) :
-                    updates.Checked ? L.T("Обновлений нет.") : "";
+                    version != null ? updates.InstallBlocked ?? "" :
+                    latest ? L.T("У вас последняя версия.") : "";
+                status.Margin = new Thickness(latest ? 0 : 6, 0, 0, 0);
                 status.Visibility = status.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-                Glyph.Label(check, updates.Failed ? Glyph.Globe : Glyph.Refresh,
-                    updates.Failed ? L.T("Повторить") : L.T("Проверить обновления"));
-                install.Visibility = version == null ? Visibility.Collapsed : Visibility.Visible;
+                mark.Visibility = latest && !updates.Checking ? Visibility.Visible : Visibility.Collapsed;
+                install.Visibility = version == null || updates.Checking || updates.Installing ? Visibility.Collapsed : Visibility.Visible;
                 if (version != null) Glyph.Label(install, Glyph.Update, L.F("Обновить до {0}", version));
-                actions.IsEnabled = !updates.Checking && !updates.Installing;
                 install.IsEnabled = updates.InstallBlocked == null;
+
+                // after a successful check a shorter label keeps the line from wrapping
+                Glyph.Label(check, Glyph.Refresh, updates.Failed ? L.T("Повторить") :
+                    updates.Checked ? L.T("Проверить снова") : L.T("Проверить обновления"));
+                // Hidden, not collapsed: the line keeps the button's height, so the text below does not jump during a check.
+                check.Visibility = updates.Checking || updates.Installing ? Visibility.Hidden : Visibility.Visible;
             }
             Loaded += delegate { updates.Changed += Render; Render(); };
             Unloaded += delegate { updates.Changed -= Render; };
+        }
+    }
+
+    // «Доступна версия X» in green next to the header buttons; shown only while a newer version is known.
+    internal static class NewVersionButton
+    {
+        public static Button Create(UpdateState updates, Func<string> tip = null)
+        {
+            var button = new Button { Visibility = Visibility.Collapsed };
+            button.SetResourceReference(FrameworkElement.StyleProperty, "Link");
+            button.SetResourceReference(Control.ForegroundProperty, "Good");
+            button.Padding = new Thickness(9, 5, 9, 5);
+            void Render()
+            {
+                string version = updates.Available;
+                button.Visibility = version == null ? Visibility.Collapsed : Visibility.Visible;
+                if (version == null) return;
+                Glyph.Label(button, Glyph.Update, L.F("Доступна версия {0}", version));
+                button.ToolTip = tip?.Invoke();
+            }
+            button.Loaded += delegate { updates.Changed += Render; Render(); };
+            button.Unloaded += delegate { updates.Changed -= Render; };
+            Render();
+            return button;
         }
     }
 }

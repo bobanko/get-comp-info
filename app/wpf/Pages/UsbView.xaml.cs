@@ -41,7 +41,14 @@ namespace CompInfo.Wpf
             EmptyText.Text = L.T("Подключите флешку");
             Glyph.Label(RefreshButton, Glyph.Refresh, L.T("Обновить"));
             RefreshButton.ToolTip = L.T("Обновить") + "   (F5)";
-            SizeChanged += delegate { Compact = ActualWidth < 500; };
+            SizeChanged += delegate
+            {
+                bool compact = ActualWidth < 500;
+                if (compact == Compact) return;
+                Compact = compact;
+                // a GridView sizes an auto column once: measure «Копировать» again, or the column stays wide around the icon
+                TableColumns.Queue(Table);
+            };
             Loaded += delegate { CopyWidth = MeasureCopy(); };
         }
 

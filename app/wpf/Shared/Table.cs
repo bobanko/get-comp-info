@@ -92,7 +92,7 @@ namespace CompInfo.Wpf
         }
 
         // Once per change, after the layout and before the table is drawn.
-        static void Queue(ListView list)
+        public static void Queue(ListView list)
         {
             State s = Of(list);
             if (s.Queued) return;
