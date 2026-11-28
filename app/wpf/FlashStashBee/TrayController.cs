@@ -25,6 +25,10 @@ namespace CompInfo.Wpf
         readonly Forms.NotifyIcon notify = new Forms.NotifyIcon();
         DispatcherTimer poll, blink;
         Window menuOwner;   // an invisible window: it takes focus so the WPF menu closes on a click outside
+        ContextMenu trayMenu;
+        MenuItem settingsItem, pauseItem, exitItem;
+        DispatcherOperation pendingMenu;
+        bool menuActive, reopenMenu;
 
         readonly Dictionary<string, string> seen = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         readonly Dictionary<string, CopyJob> jobs = new Dictionary<string, CopyJob>(StringComparer.OrdinalIgnoreCase);
@@ -60,9 +64,13 @@ namespace CompInfo.Wpf
 
             notify.Icon = iconIdle;
             notify.Text = L.T("FlashStashBee — ожидание флешки");
+            notify.MouseUp += (s, e) =>
+            {
+                if (e.Button == Forms.MouseButtons.Right) QueueMenu();
+            };
+            notify.MouseDoubleClick += (s, e) => { if (e.Button == Forms.MouseButtons.Left) ExitApp(); };
             notify.Visible = true;
-            notify.MouseUp += (s, e) => { if (e.Button == Forms.MouseButtons.Right) ShowMenu(); };
-            notify.DoubleClick += delegate { ExitApp(); };   // double click on the tray icon closes the program
+            InitializeMenu();
 
             poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
             poll.Tick += delegate { Poll(); };
@@ -77,36 +85,75 @@ namespace CompInfo.Wpf
 
         // ---------- WPF menu ----------
 
-        void ShowMenu()
+        void InitializeMenu()
         {
-            // Only three items: the folder, "copy now" and the blacklist live in the settings window.
-            var menu = new ContextMenu { Placement = PlacementMode.MousePoint };
-            menu.Items.Add(Item(L.T("Настройки"), Glyph.Settings, delegate { OpenSettings(); }));
-            menu.Items.Add(Item(paused ? L.T("Возобновить") : L.T("Пауза"), paused ? Glyph.Play : Glyph.Pause, delegate { TogglePause(); }));
-            menu.Items.Add(new Separator());
-            menu.Items.Add(Item(L.T("Выход"), Glyph.Power, delegate { ExitApp(); }));
-
-            // For the menu to close on a click outside, its owner window needs foreground focus.
-            if (menuOwner == null)
+            menuOwner = new Window
             {
-                menuOwner = new Window
-                {
-                    Width = 1, Height = 1, Left = -32000, Top = -32000,
-                    ShowInTaskbar = false, ShowActivated = false,
-                    WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize,
-                    AllowsTransparency = true, Background = Brushes.Transparent
-                };
-            }
-            menuOwner.Show();
-            SetForegroundWindow(new WindowInteropHelper(menuOwner).Handle);
-            menu.Closed += delegate { menuOwner.Hide(); };
-            menu.IsOpen = true;
+                Width = 1, Height = 1, Left = -32000, Top = -32000,
+                ShowInTaskbar = false, ShowActivated = false,
+                WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize,
+                AllowsTransparency = true, Background = Brushes.Transparent
+            };
+            new WindowInteropHelper(menuOwner).EnsureHandle();
+
+            trayMenu = new ContextMenu { Placement = PlacementMode.MousePoint };
+            settingsItem = Item(Glyph.Settings, delegate { OpenSettings(); });
+            pauseItem = Item(Glyph.Pause, delegate { TogglePause(); });
+            exitItem = Item(Glyph.Power, delegate { ExitApp(); });
+            trayMenu.Items.Add(settingsItem);
+            trayMenu.Items.Add(pauseItem);
+            trayMenu.Items.Add(new Separator());
+            trayMenu.Items.Add(exitItem);
+            UpdateMenuLabels();
+            trayMenu.ApplyTemplate();
+            trayMenu.Closed += delegate
+            {
+                menuActive = false;
+                if (disposed) return;
+                if (reopenMenu) QueueMenu();
+                else menuOwner.Hide();
+                reopenMenu = false;
+            };
         }
 
-        static MenuItem Item(string text, string glyph, RoutedEventHandler onClick, bool enabled = true)
+        void UpdateMenuLabels()
         {
-            var mi = new MenuItem { Header = text, IsEnabled = enabled };
-            if (glyph != null) mi.Icon = Glyph.Block(glyph, 15, "Muted");
+            settingsItem.Header = L.T("Настройки");
+            pauseItem.Header = paused ? L.T("Возобновить") : L.T("Пауза");
+            ((TextBlock)pauseItem.Icon).Text = paused ? Glyph.Play : Glyph.Pause;
+            exitItem.Header = L.T("Выход");
+        }
+
+        void QueueMenu()
+        {
+            // Let WPF finish processing the mouse gesture or releasing the previous popup's capture.
+            if (!disposed && pendingMenu == null)
+                pendingMenu = Application.Current.Dispatcher.BeginInvoke(new Action(ShowMenu), DispatcherPriority.Background);
+        }
+
+        void ShowMenu()
+        {
+            pendingMenu = null;
+            if (disposed) return;
+            if (menuActive)
+            {
+                // IsOpen becomes false before WPF finishes closing the popup. Wait for Closed.
+                reopenMenu = true;
+                trayMenu.IsOpen = false;
+                return;
+            }
+
+            // For the menu to close on a click outside, its owner window needs foreground focus.
+            UpdateMenuLabels();
+            menuOwner.Show();
+            SetForegroundWindow(new WindowInteropHelper(menuOwner).Handle);
+            menuActive = true;
+            trayMenu.IsOpen = true;
+        }
+
+        static MenuItem Item(string glyph, RoutedEventHandler onClick)
+        {
+            var mi = new MenuItem { Icon = Glyph.Block(glyph, 15, "Muted") };
             mi.Click += onClick;
             return mi;
         }
@@ -374,6 +421,8 @@ namespace CompInfo.Wpf
         {
             if (disposed) return;
             disposed = true;
+            if (pendingMenu != null) pendingMenu.Abort();
+            if (trayMenu != null) trayMenu.IsOpen = false;
             if (poll != null) poll.Stop();
             if (blink != null) blink.Stop();
             foreach (CopyJob j in jobs.Values) j.Cancel();
