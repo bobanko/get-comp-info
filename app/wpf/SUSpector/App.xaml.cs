@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -16,10 +15,11 @@ namespace CompInfo.Wpf
 
         protected override void OnStartup(StartupEventArgs e)
         {
+            if (Array.IndexOf(e.Args, "--screenshot") < 0) StartupProfile.Start("SUSpector", Settings);
             base.OnStartup(e);
             CrashReport.Install(this, "SUSpector", "suspector@chagear.top");
             System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
-            SuspectorUpdate.RemoveLeftovers(Process.GetCurrentProcess().MainModule.FileName);
+            SuspectorUpdate.RemoveLeftovers(Fmt.ExePath);
             SecurityView.TableLayout = StandaloneStart.Option(e.Args, "--layout", 1) ?? Settings.Get("layout", "bottom");
             SecurityView.LayoutSaved = value => Settings.Set("layout", value);
             SecurityView.FileView = StandaloneStart.Option(e.Args, "--view", 1) ?? Settings.Get("view", "list");
