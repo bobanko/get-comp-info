@@ -63,7 +63,7 @@ if defined BUILD_SUSPECTOR call :wpf SUSpector %SUSVER% || exit /b 1
 if defined BUILD_YOUSBEE call :wpf youSBee %YSBVER% || exit /b 1
 if defined BUILD_FLASHSTASHBEE call :wpf FlashStashBee %UAVER% || exit /b 1
 
-"%CSC%" /nologo /optimize+ /codepage:65001 /target:exe /out:obj\tests.exe /resource:app\trigger-words.txt,CompInfo.trigger-words.txt %REFS% %CORE% app\src\SuspectorUpdate.cs app\tests\Tests.cs app\tests\FakeCloud.cs
+"%CSC%" /nologo /optimize+ /codepage:65001 /target:exe /out:obj\tests.exe /resource:app\trigger-words.txt,CompInfo.trigger-words.txt %REFS% /r:System.Net.Http.dll %CORE% app\src\SuspectorUpdate.cs app\src\GitHubExeUpdate.cs app\tests\Tests.cs app\tests\FakeCloud.cs
 if errorlevel 1 exit /b 1
 obj\tests.exe app\tests
 if errorlevel 1 exit /b 1

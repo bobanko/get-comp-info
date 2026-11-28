@@ -54,6 +54,7 @@ namespace CompInfo
             Run("standalone SUSpector", StandaloneSuspector);
             Run("toolbox sections", ToolboxSections);
             Run("SUSpector update install", SuspectorInstall);
+            Run("youSBee GitHub releases and portable update", YouSBeeUpdate);
             Run("record differences and merge", Differences);
             Run("program files and versions", ProgramFiles);
             Run("program update install", InstallRelease);
@@ -908,6 +909,58 @@ namespace CompInfo
                 System.Threading.CancellationTokenSource cancelled = new System.Threading.CancellationTokenSource();
                 cancelled.Cancel();
                 Check(DocumentSearch.Run(options, cancelled.Token, null, null).Cancelled, "search can be stopped");
+            }
+            finally { Directory.Delete(dir, true); }
+        }
+
+        static void YouSBeeUpdate()
+        {
+            string dir = TempDir();
+            try
+            {
+                string target = Path.Combine(dir, "youSBee (1).exe"), next = Path.Combine(dir, "next.exe");
+                const string current = "2026.11.25.1", newer = "2026.11.25.10";
+                using (var compiler = new Microsoft.CSharp.CSharpCodeProvider())
+                {
+                    foreach (string path in new[] { target, next })
+                    {
+                        string version = path == target ? current : newer;
+                        var options = new System.CodeDom.Compiler.CompilerParameters { OutputAssembly = path, GenerateExecutable = true };
+                        string source = "using System.Reflection; [assembly:AssemblyProduct(\"youSBee\")] " +
+                            "[assembly:AssemblyInformationalVersion(\"" + version + "\")] class Program { static void Main() {} }";
+                        if (compiler.CompileAssemblyFromSource(options, source).Errors.HasErrors) throw new Exception("fixture build failed");
+                    }
+                }
+                byte[] bytes = File.ReadAllBytes(next);
+                string expected = SuspectorUpdate.Sha256(next), original = SuspectorUpdate.Sha256(target);
+                var client = new GitHubExeUpdate("youSBee", "yousbee-v", current);
+                var row = Json.ParseObject("{\"draft\":false,\"prerelease\":false,\"assets\":[{\"name\":\"youSBee.exe\",\"state\":\"uploaded\",\"size\":" +
+                    bytes.Length + ",\"digest\":\"sha256:" + expected + "\"}]}");
+                var rows = new[] { row };
+                foreach (string tag in new[] { "flashstashbee-v" + newer, "yousbee-v" + current, "yousbee-vbad" })
+                {
+                    row["tag_name"] = tag;
+                    Check(client.Select(rows, null) == null, "ignore tag " + tag);
+                }
+                row["tag_name"] = "yousbee-v" + newer;
+                row["prerelease"] = true;
+                Check(client.Select(rows, null) == null, "ignore preview");
+                row["prerelease"] = false;
+                var release = client.Select(rows, null);
+                Check(release != null && release.VersionText == newer, "find newer product release");
+                release.Digest = new string('0', 64);
+                try { client.Install(release, bytes, target, delegate { }); Check(false, "reject corrupt download"); }
+                catch (InvalidDataException) { }
+                Check(SuspectorUpdate.Sha256(target) == original, "integrity failure preserves installed exe");
+                release.Digest = expected;
+                try { client.Install(release, bytes, target, delegate { throw new IOException("Cannot restart"); }); Check(false, "restart failure reported"); }
+                catch (IOException) { }
+                Check(SuspectorUpdate.Sha256(target) == original, "restore after restart failure");
+                bool restarted = false;
+                client.Install(release, bytes, target, delegate (string path) { restarted = path == target; });
+                Check(restarted && SuspectorUpdate.Sha256(target) == expected, "update renamed portable exe in place");
+                new GitHubExeUpdate("youSBee", "yousbee-v", newer).CleanPrevious(target);
+                Check(Directory.GetFiles(dir).Length == 2, "clean previous version and staged files");
             }
             finally { Directory.Delete(dir, true); }
         }
