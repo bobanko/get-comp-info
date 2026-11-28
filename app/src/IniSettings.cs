@@ -11,6 +11,7 @@ namespace CompInfo
     {
         readonly string fileName, header;
         readonly string[] keys;
+        Dictionary<string, string> values;
 
         public IniSettings(string fileName, string header, params string[] keys)
         {
@@ -60,7 +61,8 @@ namespace CompInfo
 
         Dictionary<string, string> Read()
         {
-            Dictionary<string, string> values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (values != null) return values;
+            values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             try
             {
                 if (!File.Exists(Path)) return values;
@@ -86,11 +88,11 @@ namespace CompInfo
         {
             try
             {
-                Dictionary<string, string> values = Read();
-                values[name] = value;
+                Dictionary<string, string> current = Read();
+                current[name] = value;
                 StringBuilder text = new StringBuilder("; " + header + "\r\n[settings]\r\n");
                 foreach (string key in keys)
-                    if (values.ContainsKey(key)) text.Append(key).Append('=').Append(values[key]).Append("\r\n");
+                    if (current.ContainsKey(key)) text.Append(key).Append('=').Append(current[key]).Append("\r\n");
                 Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path));
                 File.WriteAllText(Path, text.ToString(), new UTF8Encoding(false));
             }

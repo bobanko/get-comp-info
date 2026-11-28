@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.Runtime;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media.Imaging;
@@ -14,9 +16,25 @@ namespace CompInfo.Wpf
 
         protected override void OnStartup(StartupEventArgs e)
         {
+            StartProfile();
             base.OnStartup(e);
             CrashReport.Install(this, "youSBee", "yousbee@chagear.top");
             StandaloneStart.Run(this, e.Args, "youSBee", Settings, () => new YouSBeeWindow());
+        }
+
+        // .NET Framework records which methods this small WPF program JIT-compiles during startup. On later
+        // launches it compiles them on the other CPU cores while the UI thread builds the first window.
+        static void StartProfile()
+        {
+            try
+            {
+                string file = Settings.Beside("youSBee.startup.profile");
+                string directory = Path.GetDirectoryName(file);
+                Directory.CreateDirectory(directory);
+                ProfileOptimization.SetProfileRoot(directory);
+                ProfileOptimization.StartProfile(Path.GetFileName(file));
+            }
+            catch (Exception) { } // A read-only flash drive simply starts without the optional profile.
         }
     }
 

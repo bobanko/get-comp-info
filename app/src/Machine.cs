@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Management;
 using System.Text;
+using System.Threading.Tasks;
 
 namespace CompInfo
 {
@@ -244,17 +245,34 @@ namespace CompInfo
 
         public static List<UsbDisk> List()
         {
+            // The providers are independent. Starting the four queries together hides most of WMI's cold-start
+            // latency instead of paying it once for every piece of the same USB-drive row.
+            Task<List<Dictionary<string, object>>> devicesTask = Task.Run(() =>
+                Wmi.Query(Wmi.Cimv2, "SELECT Index, PNPDeviceID FROM Win32_DiskDrive"));
+            Task<List<Dictionary<string, object>>> volumesTask = Task.Run(() =>
+                Wmi.Query(Wmi.Storage, "SELECT DriveLetter, FileSystemLabel FROM MSFT_Volume"));
+            Task<List<Dictionary<string, object>>> partitionsTask = Task.Run(() =>
+                Wmi.Query(Wmi.Storage, "SELECT DiskNumber, DriveLetter FROM MSFT_Partition"));
+            Task<List<Dictionary<string, object>>> disksTask = Task.Run(() =>
+                Wmi.Query(Wmi.Storage, "SELECT Number, FriendlyName, Size, BusType FROM MSFT_Disk WHERE BusType=7"));
+
+            // GetAwaiter().GetResult() preserves the provider's original exception instead of wrapping it in
+            // AggregateException; all tasks have already been started, so these waits are still concurrent.
+            List<Dictionary<string, object>> deviceRows = devicesTask.GetAwaiter().GetResult();
+            List<Dictionary<string, object>> volumeRows = volumesTask.GetAwaiter().GetResult();
+            List<Dictionary<string, object>> partitionRows = partitionsTask.GetAwaiter().GetResult();
+            List<Dictionary<string, object>> diskRows = disksTask.GetAwaiter().GetResult();
             Dictionary<long, string> deviceIds = new Dictionary<long, string>();
-            foreach (Dictionary<string, object> row in Wmi.Query(Wmi.Cimv2, "SELECT Index, PNPDeviceID FROM Win32_DiskDrive"))
+            foreach (Dictionary<string, object> row in deviceRows)
                 deviceIds[Wmi.Num(row, "Index")] = Wmi.Str(row, "PNPDeviceID") ?? "";
             Dictionary<string, string> volumeLabels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (Dictionary<string, object> row in Wmi.Query(Wmi.Storage, "SELECT DriveLetter, FileSystemLabel FROM MSFT_Volume"))
+            foreach (Dictionary<string, object> row in volumeRows)
             {
                 string letter = Wmi.Str(row, "DriveLetter");
                 if (!string.IsNullOrEmpty(letter)) volumeLabels[letter] = Wmi.Str(row, "FileSystemLabel") ?? "";
             }
             Dictionary<long, List<string>> driveLetters = new Dictionary<long, List<string>>();
-            foreach (Dictionary<string, object> row in Wmi.Query(Wmi.Storage, "SELECT DiskNumber, DriveLetter FROM MSFT_Partition"))
+            foreach (Dictionary<string, object> row in partitionRows)
             {
                 string letter = Wmi.Str(row, "DriveLetter");
                 if (string.IsNullOrEmpty(letter)) continue;
@@ -264,7 +282,7 @@ namespace CompInfo
                 letters.Add(letter);
             }
             List<UsbDisk> result = new List<UsbDisk>();
-            foreach (Dictionary<string, object> row in Wmi.Query(Wmi.Storage, "SELECT Number, FriendlyName, Size, BusType FROM MSFT_Disk WHERE BusType=7"))
+            foreach (Dictionary<string, object> row in diskRows)
             {
                 UsbDisk d = new UsbDisk();
                 d.Number = (int)Wmi.Num(row, "Number");
