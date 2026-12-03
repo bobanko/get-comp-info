@@ -1,13 +1,21 @@
 import { api } from '../api.js';
-import { errorBox, h, replace, toast } from '../dom.js';
+import { errorBox, h, replace, toast, writeSetting } from '../dom.js';
 import { f, t } from '../i18n.js';
-import { focusSearch, listTitle, listToolbar, marked } from '../list-toolbar.js';
+import { focusSearch, listTitle, listToolbar, marked, readSort, sortHeader, sortSelect } from '../list-toolbar.js';
 import { addItemPanel, escapeTo, ITEM_FIELDS as FIELDS, itemDatalists, itemInputs, itemTitle, itemValues } from '../item-form.js';
-import { filterItems, findPerson, formatDate, hasRole, isBlank, itemTypes, personName, setPeople } from '../logic.js';
+import { filterItems, findPerson, formatDate, hasRole, isBlank, itemTypes, personName, setPeople, sortItems } from '../logic.js';
 import { queryWords } from '../search-logic.js';
 
-// Survives navigation to a person and back.
-const state = { query: '', type: '' };
+// The columns, keys of ITEM_SORT_KEYS (logic.js); the last column of the table holds the buttons.
+const COLUMNS = [
+  ...FIELDS.map(({ key, label }) => ({ key, label })),
+  { key: 'owner', label: 'МВО' },
+  { key: 'note', label: t('Примечание') },
+  { key: 'updated', label: t('Изменено') },
+];
+
+// Survives navigation to a person and back; the sort is remembered in the browser.
+const state = { query: '', type: '', sort: readSort('items.sort', COLUMNS, { key: 'type', direction: 'asc' }) };
 
 // Property from the property register, «Майно» in every language: who is materially responsible (МВО) for what.
 // Items have numbers in the cloud (the journal, the API), but the page does not show them: the register is
@@ -63,7 +71,7 @@ function draw(context, items, people, view) {
   const count = h('p', { class: 'muted count' });
   const fill = () => {
     const words = queryWords(state.query);
-    const shown = filterItems(items, { query: state.query, type: state.type, ownerId: view.ownerId });
+    const shown = sortItems(filterItems(items, { query: state.query, type: state.type, ownerId: view.ownerId }), state.sort.key, state.sort.direction);
     const computers = shown.filter((item) => item.kind === 'device').length;
     count.textContent =
       (shown.length === items.length ? f('Всего: {0}', items.length) : f('Показано: {0} из {1}', shown.length, items.length)) +
@@ -72,6 +80,17 @@ function draw(context, items, people, view) {
     if (shown.length === 0) replace(tbody, h('tr', { class: 'empty-row' }, h('td', { colspan: '8', class: 'empty' }, t('Ничего не найдено.'))));
     updateFilters();
   };
+
+  const headRow = h('tr');
+  const drawHead = () => replace(headRow, COLUMNS.map((column) => sortHeader(column, state.sort, sortBy)), h('th'));
+  const sortBy = (sort) => {
+    state.sort = sort;
+    writeSetting('items.sort', sort);
+    sorting.value = `${sort.key}:${sort.direction}`;
+    drawHead();
+    fill();
+  };
+  const sorting = sortSelect(COLUMNS, state.sort, sortBy);
 
   // The type works as a tag: a click shows only that type (the same as the type list), a second click shows all.
   const pickType = (type) => {
@@ -187,7 +206,7 @@ function draw(context, items, people, view) {
       state.query = query;
       fill();
     },
-    extra: [typeSelect],
+    extra: [typeSelect, sorting],
     activeFilters: () => (state.type ? 1 : 0),
     actions: [
       editor &&
@@ -222,16 +241,13 @@ function draw(context, items, people, view) {
       h(
         'table',
         { class: 'items' },
-        h(
-          'thead',
-          {},
-          h('tr', {}, FIELDS.map((field) => h('th', {}, field.label)), h('th', {}, 'МВО'), h('th', {}, t('Примечание')), h('th', {}, t('Изменено')), h('th')),
-        ),
+        h('thead', {}, headRow),
         tbody,
       ),
     ),
     itemDatalists(propertyItems, people),
   );
+  drawHead();
   fill();
   if (panel) {
     window.scrollTo(0, 0);

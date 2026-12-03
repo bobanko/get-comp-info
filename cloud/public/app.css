@@ -316,7 +316,13 @@ tbody tr:last-child td { border-bottom: 0; }
 table.devices tbody tr { cursor: pointer; }
 table.devices tbody tr:hover { background: var(--row-hover); }
 table.devices td.host { font-weight: 600; white-space: nowrap; }
-table.devices td.comment { max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+/* The table fits the page: the comment takes the width left over and is cut with an ellipsis
+   (max-width: 0 keeps its text from widening the table), long headers wrap.
+   Dates stay on one line: the table distributes width to every column that can wrap, not only the comment. */
+table.devices td.comment { width: 25%; max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+table.devices thead th { white-space: normal; }
+/* Ten columns: slightly narrower padding keeps the table within 1280px screens. */
+table.devices th, table.devices td { padding-left: 8px; padding-right: 8px; }
 /* Hostname against the naming policy; a repeat (red) wins over it. */
 table.devices td.off-policy { color: var(--warn); }
 table.devices td.dup { color: var(--danger); font-weight: 600; }
@@ -485,7 +491,8 @@ table.items td { vertical-align: middle; }
 table.items td:first-child { width: 1%; white-space: nowrap; }
 table.items tr.focused > td { background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface)); }
 table.items td input { width: 100%; min-width: 90px; }
-table.items td.comment { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The note takes the width left over, as the comment of the devices. */
+table.items td.comment { width: 20%; max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 table.items td.row-actions { width: 1%; white-space: nowrap; text-align: right; }
 table.items td.row-actions .button { margin-left: 4px; }
 .items-form input { flex: 1 1 160px; }

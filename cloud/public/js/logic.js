@@ -334,12 +334,30 @@ export function filterDevices(devices, { query = '', eset = 'all', inventory = '
 
 const collator = new Intl.Collator(LANG, { numeric: true, sensitivity: 'base' });
 
+function isEmptySortValue(value) {
+  return value === null || value === undefined || value === '' || value === Number.POSITIVE_INFINITY;
+}
+
 function compareValues(a, b) {
-  const aEmpty = a === null || a === undefined || a === '' || a === Number.POSITIVE_INFINITY;
-  const bEmpty = b === null || b === undefined || b === '' || b === Number.POSITIVE_INFINITY;
+  const aEmpty = isEmptySortValue(a);
+  const bEmpty = isEmptySortValue(b);
   if (aEmpty || bEmpty) return aEmpty === bEmpty ? 0 : aEmpty ? 1 : -1;
   if (typeof a === 'number' && typeof b === 'number') return a - b;
   return collator.compare(String(a), String(b));
+}
+
+// Sorts a copy of the rows by getter. Empty values always go last, whatever the direction; ties are broken by tie.
+function sortRows(rows, getter, direction, tie) {
+  const sign = direction === 'desc' ? -1 : 1;
+  return [...rows].sort((a, b) => {
+    const va = getter(a);
+    const vb = getter(b);
+    const aEmpty = isEmptySortValue(va);
+    const bEmpty = isEmptySortValue(vb);
+    if (aEmpty !== bEmpty) return aEmpty ? 1 : -1;
+    const result = aEmpty ? 0 : sign * compareValues(va, vb);
+    return result !== 0 ? result : tie(a, b);
+  });
 }
 
 export const SORT_KEYS = {
@@ -360,17 +378,45 @@ export const SORT_KEYS = {
 
 // Empty values always go last, whatever the direction; ties are broken by host name.
 export function sortDevices(devices, key, direction = 'asc') {
-  const getter = SORT_KEYS[key] ?? SORT_KEYS.hostname;
-  const sign = direction === 'desc' ? -1 : 1;
-  return [...devices].sort((a, b) => {
-    const va = getter(a);
-    const vb = getter(b);
-    const aEmpty = va === null || va === undefined || va === '' || va === Number.POSITIVE_INFINITY;
-    const bEmpty = vb === null || vb === undefined || vb === '' || vb === Number.POSITIVE_INFINITY;
-    if (aEmpty !== bEmpty) return aEmpty ? 1 : -1;
-    const result = aEmpty ? 0 : sign * compareValues(va, vb);
-    return result !== 0 ? result : compareValues(a.data.hostname, b.data.hostname);
-  });
+  return sortRows(devices, SORT_KEYS[key] ?? SORT_KEYS.hostname, direction, (a, b) => compareValues(a.data.hostname, b.data.hostname));
+}
+
+const time = (value) => parseDate(value)?.getTime() ?? null;
+
+// The columns of «Майно». Rows are items and computers (pages/items.js): a computer has a hostname, shown under its type.
+export const ITEM_SORT_KEYS = {
+  type: (item) => item.type,
+  model: (item) => item.model,
+  serial: (item) => item.serial,
+  location: (item) => item.location,
+  owner: (item) => personName(item.ownerId),
+  note: (item) => item.note,
+  updated: (item) => time(item.updatedAt),
+};
+
+// Empty values last; ties by type, computer name, model and serial number, so equal rows keep one order.
+export function sortItems(items, key, direction = 'asc') {
+  const tie = (a, b) =>
+    compareValues(a.type, b.type) || compareValues(a.hostname, b.hostname) || compareValues(a.model, b.model) || compareValues(a.serial, b.serial);
+  return sortRows(items ?? [], ITEM_SORT_KEYS[key] ?? ITEM_SORT_KEYS.type, direction, tie);
+}
+
+// The columns of «Особовий склад». links: personLinks of the devices, with the number of items of property
+// each person is responsible for (pages/people.js). Linked devices and items sort by how many there are.
+export const PERSON_SORT_KEYS = {
+  id: (person) => person.id,
+  name: (person) => person.name,
+  note: (person) => person.note,
+  user: (person, links) => links.get(person.id)?.userId.length || null,
+  owner: (person, links) => links.get(person.id)?.ownerId.length || null,
+  items: (person, links) => links.get(person.id)?.items || null,
+  updated: (person) => time(person.updatedAt),
+};
+
+// Empty values (no note, nothing linked) last; ties by name, then number.
+export function sortPeople(people, links, key, direction = 'asc') {
+  const getter = PERSON_SORT_KEYS[key] ?? PERSON_SORT_KEYS.id;
+  return sortRows(people ?? [], (person) => getter(person, links ?? new Map()), direction, (a, b) => compareValues(a.name, b.name) || a.id - b.id);
 }
 
 function canonical(value) {

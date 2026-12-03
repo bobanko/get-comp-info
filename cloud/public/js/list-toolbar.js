@@ -2,7 +2,7 @@
 // Phones: only the search and a «Фильтры» button that folds the rest; the row sits at the bottom of the screen
 // within reach of the thumb (the default) or sticks to the top. app.css: .list-toolbar.
 import { h, readSetting, replace, writeSetting } from './dom.js';
-import { t } from './i18n.js';
+import { f, t } from './i18n.js';
 import { splitMatches } from './search-logic.js';
 
 // One setting for every list: where the search row of phones is.
@@ -125,7 +125,58 @@ function trackKeyboard() {
   update();
 }
 
-// Text with the parts found by the search wrapped in <mark>.
+// ---------- Sorting by columns ----------
+// sort: { key, direction: 'asc' | 'desc' }; columns: [{ key, label }].
+
+// The saved sort of a list, or fallback when nothing (or a column that is gone) was saved.
+export function readSort(setting, columns, fallback) {
+  const sort = readSetting(setting, fallback);
+  const valid = columns.some((column) => column.key === sort?.key) && (sort.direction === 'asc' || sort.direction === 'desc');
+  return valid ? sort : fallback;
+}
+
+// The header of a sortable column: a click sorts by it, a second click reverses the order.
+export function sortHeader(column, sort, onSort) {
+  const active = sort.key === column.key;
+  const arrow = active ? (sort.direction === 'asc' ? ' ↑' : ' ↓') : '';
+  return h(
+    'th',
+    { 'aria-sort': active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : undefined },
+    h(
+      'button',
+      {
+        type: 'button',
+        class: active ? 'sort active' : 'sort',
+        onclick: () => onSort({ key: column.key, direction: active && sort.direction === 'asc' ? 'desc' : 'asc' }),
+      },
+      column.label + arrow,
+    ),
+  );
+}
+
+// Phones have no table header to sort by: the same choice as a list behind «Фильтры».
+export function sortSelect(columns, sort, onSort) {
+  return h(
+    'select',
+    {
+      class: 'mobile-only',
+      'aria-label': t('Сортировка'),
+      onchange: (event) => {
+        const [key, direction] = event.target.value.split(':');
+        onSort({ key, direction });
+      },
+    },
+    columns.flatMap((column) =>
+      ['asc', 'desc'].map((direction) =>
+        h(
+          'option',
+          { value: `${column.key}:${direction}`, selected: sort.key === column.key && sort.direction === direction },
+          f('Сортировка: {0} {1}', column.label, direction === 'asc' ? '↑' : '↓'),
+        ),
+      ),
+    ),
+  );
+}
 
 // One setting for every list: whether the explanation under the title is open.
 const LEAD_SETTING = 'lists.leadOpen';
@@ -154,6 +205,7 @@ export function listTitle(title, text) {
   return [h('h1', { class: 'list-title' }, title, toggle), lead];
 }
 
+// Text with the parts found by the search wrapped in <mark>.
 export function marked(text, words) {
   const value = text === null || text === undefined ? '' : String(text);
   if (value === '' || words.length === 0) return value;

@@ -27,6 +27,8 @@ import {
   setPeople,
   shortAge,
   sortDevices,
+  sortItems,
+  sortPeople,
 } from '../public/js/logic.js';
 import {
   commonDns,
@@ -521,6 +523,24 @@ describe('people', () => {
     expect(links.has(3)).toBe(false);
   });
 
+  it('are sorted by any column, what they are linked to by count', () => {
+    const live = people.slice(0, 3).map((person, index) => ({ ...person, updatedAt: `2026-10-0${3 - index}T10:00:00Z` }));
+    const links = personLinks([device('A', { userId: 3, ownerId: 1 }), device('B', { userId: 3 }), device('C', { userId: 1 })]);
+    links.get(1).items = 4;
+    const ids = (list: { id: number }[]) => list.map((p) => p.id);
+    expect(ids(sortPeople(live, links, 'id', 'desc'))).toEqual([3, 2, 1]);
+    // Namesakes keep the order of their numbers, whatever the direction.
+    expect(ids(sortPeople(live, links, 'name'))).toEqual([1, 2, 3]);
+    expect(ids(sortPeople(live, links, 'name', 'desc'))).toEqual([2, 3, 1]);
+    // No note or nothing linked: last in both directions.
+    expect(ids(sortPeople(live, links, 'note'))).toEqual([3, 1, 2]);
+    expect(ids(sortPeople(live, links, 'note', 'desc'))).toEqual([1, 3, 2]);
+    expect(ids(sortPeople(live, links, 'user', 'desc'))).toEqual([3, 1, 2]);
+    expect(ids(sortPeople(live, links, 'items'))).toEqual([1, 2, 3]);
+    expect(ids(sortPeople(live, links, 'updated'))).toEqual([3, 2, 1]);
+    expect(ids(sortPeople(live, links, 'unknown'))).toEqual([1, 2, 3]);
+  });
+
   it('show up in the journal', () => {
     const entry = { kind: 'audit', category: 'devices', actor: 'a@example.com', actorName: 'Аня', actorKey: null, source: 'web', at: '' };
     expect(journalLine({ ...entry, action: 'person.create', target: '7', details: { name: 'Іваненко Іван' } })).toMatchObject({ what: 'Добавлен человек', object: 'Іваненко Іван · #7', href: '#/people/7' });
@@ -546,6 +566,19 @@ describe('property items', () => {
     expect(ids(filterItems(items, { query: 'тоц' }))).toEqual([3]);
     const computer = { id: 'PF1', kind: 'device', hostname: 'IF-042-A208-SUK', type: 'Комп’ютер', model: 'LENOVO 82YU', serial: 'PF1', location: '', ownerId: 1, note: '' };
     expect(filterItems([...items, computer], { query: 'a208' }).map((i: { id: unknown }) => i.id)).toEqual(['PF1']);
+  });
+
+  it('are sorted by any column, empty values last', () => {
+    setPeople([{ id: 1, name: 'Лукашик', note: '', deleted: false }, { id: 2, name: 'Маркелов', note: '', deleted: false }]);
+    const computer = (hostname: string) => ({ id: hostname, kind: 'device', hostname, type: 'Комп’ютер', model: '', serial: '', location: '', ownerId: null, note: '' });
+    const all = [...items, computer('PC-10'), computer('PC-9')];
+    const ids = (list: { id: unknown }[]) => list.map((i) => i.id);
+    // Same type: computers by name, numbers in their order.
+    expect(ids(sortItems(all, 'type'))).toEqual(['PC-9', 'PC-10', 1, 2, 3]);
+    expect(ids(sortItems(all, 'type', 'desc'))).toEqual([2, 3, 1, 'PC-9', 'PC-10']);
+    expect(ids(sortItems(all, 'owner', 'desc'))).toEqual([2, 1, 'PC-9', 'PC-10', 3]);
+    expect(ids(sortItems(all, 'note')).slice(0, 1)).toEqual([3]);
+    expect(ids(sortItems(all, 'serial', 'desc')).slice(0, 1)).toEqual([1]);
   });
 
   it('suggest the models typed before, of the same type when it has any', () => {

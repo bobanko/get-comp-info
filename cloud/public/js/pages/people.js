@@ -1,14 +1,25 @@
 import { api } from '../api.js';
-import { errorBox, h, replace, toast } from '../dom.js';
+import { errorBox, h, replace, toast, writeSetting } from '../dom.js';
 import { f, t } from '../i18n.js';
-import { focusSearch, listTitle, listToolbar, marked } from '../list-toolbar.js';
+import { focusSearch, listTitle, listToolbar, marked, readSort, sortHeader, sortSelect } from '../list-toolbar.js';
 import { addItemPanel, itemDatalists } from '../item-form.js';
-import { formatDate, hasRole, isBlank, personLinks, setPeople } from '../logic.js';
+import { formatDate, hasRole, isBlank, personLinks, setPeople, sortPeople } from '../logic.js';
 import { looseKey, queryWords, textMatches } from '../search-logic.js';
 import { invalidateDevices } from './devices.js';
 
-// Survives navigation to a device and back.
-const state = { query: '' };
+// The columns, keys of PERSON_SORT_KEYS (logic.js); the last column of the table holds the buttons.
+const COLUMNS = [
+  { key: 'id', label: '№' },
+  { key: 'name', label: 'ПІБ' },
+  { key: 'note', label: t('Примечание') },
+  { key: 'user', label: t('Пользователь компьютеров') },
+  { key: 'owner', label: t('МВО компьютеров') },
+  { key: 'items', label: t('МВО майна') },
+  { key: 'updated', label: t('Изменено') },
+];
+
+// Survives navigation to a device and back; the sort is remembered in the browser.
+const state = { query: '', sort: readSort('people.sort', COLUMNS, { key: 'id', direction: 'asc' }) };
 
 // О/С (особовий склад): people devices and property are linked to by number — the actual user and the person
 // materially responsible (МВО). The number stays: it tells namesakes apart in the forms («ПІБ · #12»).
@@ -62,11 +73,22 @@ function draw(context, people, links, view) {
   const count = h('p', { class: 'muted count' });
   const fill = () => {
     const words = queryWords(state.query);
-    const shown = people.filter((person) => matches(person, words));
+    const shown = sortPeople(people.filter((person) => matches(person, words)), links, state.sort.key, state.sort.direction);
     count.textContent = shown.length === people.length ? f('Всего: {0}', people.length) : f('Найдено: {0} из {1}', shown.length, people.length);
     replace(tbody, shown.map((person) => row(person, words)));
     if (shown.length === 0) replace(tbody, h('tr', { class: 'empty-row' }, h('td', { colspan: '8', class: 'empty' }, t('Ничего не найдено.'))));
   };
+
+  const headRow = h('tr');
+  const drawHead = () => replace(headRow, COLUMNS.map((column) => sortHeader(column, state.sort, sortBy)), h('th'));
+  const sortBy = (sort) => {
+    state.sort = sort;
+    writeSetting('people.sort', sort);
+    sorting.value = `${sort.key}:${sort.direction}`;
+    drawHead();
+    fill();
+  };
+  const sorting = sortSelect(COLUMNS, state.sort, sortBy);
 
   function row(person, words) {
     const own = links.get(person.id) ?? { userId: [], ownerId: [] };
@@ -146,6 +168,7 @@ function draw(context, people, links, view) {
       state.query = query;
       fill();
     },
+    extra: [sorting],
     actions: [
       editor &&
         !view.adding &&
@@ -169,26 +192,12 @@ function draw(context, people, links, view) {
       h(
         'table',
         { class: 'people' },
-        h(
-          'thead',
-          {},
-          h(
-            'tr',
-            {},
-            h('th', {}, '№'),
-            h('th', {}, 'ПІБ'),
-            h('th', {}, t('Примечание')),
-            h('th', {}, t('Пользователь компьютеров')),
-            h('th', {}, t('МВО компьютеров')),
-            h('th', {}, t('МВО майна')),
-            h('th', {}, t('Изменено')),
-            h('th'),
-          ),
-        ),
+        h('thead', {}, headRow),
         tbody,
       ),
     ),
   );
+  drawHead();
   fill();
   if (panel) {
     window.scrollTo(0, 0);

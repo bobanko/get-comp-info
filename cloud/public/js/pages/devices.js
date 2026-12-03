@@ -1,7 +1,7 @@
 import { api } from '../api.js';
 import { downloadText, errorBox, h, readSetting, replace, toast, writeSetting } from '../dom.js';
 import { f, t } from '../i18n.js';
-import { focusSearch, listToolbar, marked } from '../list-toolbar.js';
+import { focusSearch, listToolbar, marked, readSort, sortHeader, sortSelect } from '../list-toolbar.js';
 import {
   authorTitle,
   csvFileName,
@@ -52,7 +52,7 @@ const state = {
   eset: 'all',
   inventory: 'all', // 'all' | 'yes' | 'no'
   duplicatesOf: null, // 'ip' | 'hostname' | 'serial' | null
-  sort: readSetting('devices.sort', { key: 'hostname', direction: 'asc' }),
+  sort: readSort('devices.sort', COLUMNS, { key: 'hostname', direction: 'asc' }),
   columns: savedColumns(),
 };
 
@@ -115,29 +115,11 @@ export async function renderDevices({ me, main }, { reload = false } = {}) {
     redraw();
   };
 
-  // Phones have no table header to sort by.
-  const sortSelect = h(
-    'select',
-    {
-      class: 'mobile-only',
-      'aria-label': t('Сортировка'),
-      onchange: (event) => {
-        const [key, direction] = event.target.value.split(':');
-        state.sort = { key, direction };
-        writeSetting('devices.sort', state.sort);
-        redraw();
-      },
-    },
-    COLUMNS.flatMap((column) =>
-      ['asc', 'desc'].map((direction) =>
-        h(
-          'option',
-          { value: `${column.key}:${direction}`, selected: state.sort.key === column.key && state.sort.direction === direction },
-          f('Сортировка: {0} {1}', column.label, direction === 'asc' ? '↑' : '↓'),
-        ),
-      ),
-    ),
-  );
+  const sorting = sortSelect(COLUMNS, state.sort, (sort) => {
+    state.sort = sort;
+    writeSetting('devices.sort', sort);
+    redraw();
+  });
 
   const esetSelect = h(
     'select',
@@ -181,7 +163,7 @@ export async function renderDevices({ me, main }, { reload = false } = {}) {
     extra: [
       esetSelect,
       inventorySelect,
-      sortSelect,
+      sorting,
       duplicates,
       hasRole(me, 'admin') &&
         h(
@@ -307,29 +289,13 @@ function drawTable(host, count) {
   const header = h(
     'tr',
     {},
-    columns.map((column) => {
-      const active = state.sort.key === column.key;
-      const arrow = active ? (state.sort.direction === 'asc' ? ' ↑' : ' ↓') : '';
-      return h(
-        'th',
-        { 'aria-sort': active ? (state.sort.direction === 'asc' ? 'ascending' : 'descending') : undefined },
-        h(
-          'button',
-          {
-            class: active ? 'sort active' : 'sort',
-            onclick: () => {
-              state.sort =
-                active && state.sort.direction === 'asc'
-                  ? { key: column.key, direction: 'desc' }
-                  : { key: column.key, direction: 'asc' };
-              writeSetting('devices.sort', state.sort);
-              drawTable(host, count);
-            },
-          },
-          column.label + arrow,
-        ),
-      );
-    }),
+    columns.map((column) =>
+      sortHeader(column, state.sort, (sort) => {
+        state.sort = sort;
+        writeSetting('devices.sort', sort);
+        drawTable(host, count);
+      }),
+    ),
   );
 
   const body = rows.map((device) => {
