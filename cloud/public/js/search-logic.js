@@ -160,3 +160,21 @@ export function splitMatches(text, words) {
   if (at < value.length) parts.push({ text: value.slice(at), match: false });
   return parts;
 }
+
+// Suggestions of a form field for what is typed: the options that have every word, as typed or in another
+// alphabet («монитор» and «monitor» find «Монітор»), in their own order; those starting with the text first.
+// Nothing typed: every option. The option equal to the text (any case) is left out: there is nothing to pick.
+export function suggestionsFor(options, text) {
+  const value = String(text ?? '').trim().toLowerCase();
+  const words = queryWords(value);
+  const found = (options ?? []).filter((option) => {
+    const lower = String(option).toLowerCase();
+    if (lower === value) return false;
+    const key = looseKey(lower).key;
+    return words.every((word) => textMatches(lower, word, key));
+  });
+  if (words.length === 0) return found;
+  const first = wordKeys(words[0]);
+  const starts = (option) => String(option).toLowerCase().startsWith(words[0]) || first.some((loose) => looseKey(option).key.startsWith(loose));
+  return [...found.filter(starts), ...found.filter((option) => !starts(option))];
+}

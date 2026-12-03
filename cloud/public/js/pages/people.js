@@ -2,7 +2,8 @@ import { api } from '../api.js';
 import { errorBox, h, replace, toast, writeSetting } from '../dom.js';
 import { f, t } from '../i18n.js';
 import { focusSearch, listTitle, listToolbar, marked, readSort, sortHeader, sortSelect } from '../list-toolbar.js';
-import { addItemPanel, itemDatalists } from '../item-form.js';
+import { addItemPanel } from '../item-form.js';
+import { peopleDatalist } from '../person-input.js';
 import { formatDate, hasRole, isBlank, personLinks, setPeople, sortPeople } from '../logic.js';
 import { looseKey, queryWords, textMatches } from '../search-logic.js';
 import { invalidateDevices } from './devices.js';
@@ -368,7 +369,7 @@ function drawPerson(context, people, devices, items, id, view) {
           ),
     ),
     h('p', { class: 'muted small', title: person.updatedBy }, f('Изменено {0}', formatDate(person.updatedAt))),
-    itemPanel && itemDatalists(items, people),
+    itemPanel && peopleDatalist(people),
   );
   if (itemPanel) {
     itemPanel.scrollIntoView({ block: 'center' });

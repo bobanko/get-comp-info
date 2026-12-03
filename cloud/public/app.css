@@ -496,6 +496,14 @@ table.items td.comment { width: 20%; max-width: 0; overflow: hidden; text-overfl
 table.items td.row-actions { width: 1%; white-space: nowrap; text-align: right; }
 table.items td.row-actions .button { margin-left: 4px; }
 .items-form input { flex: 1 1 160px; }
+/* Suggestions of the type and model fields (suggest.js): fixed to the page, so a scrolling table does not cut them. */
+.suggest {
+  position: fixed; z-index: 30; margin: 0; padding: 4px; list-style: none;
+  max-width: calc(100vw - 16px); max-height: 280px; overflow-y: auto;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+}
+.suggest-option { padding: 6px 10px; border-radius: 4px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.suggest-option:hover, .suggest-option.active { background: var(--accent-soft); }
 /* The type as a tag that filters the list; a computer's name under it. */
 .tag {
   display: inline-block; padding: 1px 8px; border: 1px solid var(--border); border-radius: 999px;

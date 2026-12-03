@@ -3,7 +3,8 @@ import { api } from './api.js';
 import { h, toast } from './dom.js';
 import { f, t } from './i18n.js';
 import { isBlank, itemModels, itemTypes } from './logic.js';
-import { peopleDatalist, personInput, personInputText, resolvePeople } from './person-input.js';
+import { personInput, personInputText, resolvePeople } from './person-input.js';
+import { suggest } from './suggest.js';
 
 export const ITEM_FIELDS = [
   { key: 'type', label: t('Тип'), max: 100 },
@@ -12,25 +13,9 @@ export const ITEM_FIELDS = [
   { key: 'location', label: t('Место / секция'), max: 200 },
 ];
 
-const TYPES_LIST_ID = 'item-types';
-const MODELS_LIST_ID = 'item-models';
-
-// The suggestions of the form: types, models and people. One set per page, next to the form.
+// The fields of an item: { type, model, serial, location, owner, note } inputs. The МВО field needs peopleDatalist
+// (person-input.js) on the page; types and models are suggested by the fields themselves (suggest.js).
 // items: the items of property typed before (not the computers).
-export function itemDatalists(items, people) {
-  return [
-    h('datalist', { id: TYPES_LIST_ID }, itemTypes(items).map(([type]) => h('option', { value: type }))),
-    h('datalist', { id: MODELS_LIST_ID }),
-    peopleDatalist(people),
-  ];
-}
-
-function fillModels(items, type) {
-  const list = document.getElementById(MODELS_LIST_ID);
-  list?.replaceChildren(...itemModels(items, type).map((model) => h('option', { value: model })));
-}
-
-// The fields of an item: { type, model, serial, location, owner, note } inputs. The model suggestions follow the type.
 export function itemInputs(item, items) {
   const fields = Object.fromEntries(
     ITEM_FIELDS.map((field) => [
@@ -41,13 +26,12 @@ export function itemInputs(item, items) {
         'aria-label': field.label,
         placeholder: field.label,
         class: field.mono ? 'mono' : undefined,
-        list: field.key === 'type' ? TYPES_LIST_ID : field.key === 'model' ? MODELS_LIST_ID : undefined,
-        autocomplete: field.key === 'type' || field.key === 'model' ? 'off' : undefined,
       }),
     ]),
   );
-  fields.type.addEventListener('input', () => fillModels(items, fields.type.value));
-  fields.model.addEventListener('focus', () => fillModels(items, fields.type.value));
+  // Types and models typed before, found in any alphabet; the models of the type typed, when it has any.
+  suggest(fields.type, () => itemTypes(items).map(([type]) => type));
+  suggest(fields.model, () => itemModels(items, fields.type.value));
   fields.owner = personInput('owner', personInputText(item.ownerId), { 'aria-label': 'МВО' });
   fields.note = h('input', { value: item.note ?? '', maxlength: '1000', 'aria-label': t('Примечание'), placeholder: t('Примечание') });
   return fields;

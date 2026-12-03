@@ -2,7 +2,8 @@ import { api } from '../api.js';
 import { errorBox, h, replace, toast, writeSetting } from '../dom.js';
 import { f, t } from '../i18n.js';
 import { focusSearch, listTitle, listToolbar, marked, readSort, sortHeader, sortSelect } from '../list-toolbar.js';
-import { addItemPanel, escapeTo, ITEM_FIELDS as FIELDS, itemDatalists, itemInputs, itemTitle, itemValues } from '../item-form.js';
+import { addItemPanel, escapeTo, ITEM_FIELDS as FIELDS, itemInputs, itemTitle, itemValues } from '../item-form.js';
+import { peopleDatalist } from '../person-input.js';
 import { filterItems, findPerson, formatDate, hasRole, isBlank, itemTypes, personName, setPeople, sortItems } from '../logic.js';
 import { queryWords } from '../search-logic.js';
 
@@ -245,7 +246,7 @@ function draw(context, items, people, view) {
         tbody,
       ),
     ),
-    itemDatalists(propertyItems, people),
+    peopleDatalist(people),
   );
   drawHead();
   fill();

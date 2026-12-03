@@ -581,6 +581,22 @@ describe('property items', () => {
     expect(ids(sortItems(all, 'serial', 'desc')).slice(0, 1)).toEqual([1]);
   });
 
+  it('suggest the types typed before in any alphabet', async () => {
+    const { suggestionsFor } = await import('../public/js/search-logic.js');
+    const types = ['Комп’ютер', 'Монітор', 'Флешка', 'Зарядна станція', 'SIM-карта', 'Монітор-кронштейн'];
+    expect(suggestionsFor(types, 'монитор')).toEqual(['Монітор', 'Монітор-кронштейн']);
+    expect(suggestionsFor(types, 'monitor')).toEqual(['Монітор', 'Монітор-кронштейн']);
+    expect(suggestionsFor(types, 'флеш')).toEqual(['Флешка']);
+    expect(suggestionsFor(types, 'сим')).toEqual(['SIM-карта']);
+    // Those that start with the text come first.
+    expect(suggestionsFor(types, 'stanc')).toEqual(['Зарядна станція']);
+    expect(suggestionsFor(['Кронштейн монітора', 'Монітор'], 'мон')).toEqual(['Монітор', 'Кронштейн монітора']);
+    // The type already typed is not offered again; nothing typed offers every type.
+    expect(suggestionsFor(types, 'монітор')).toEqual(['Монітор-кронштейн']);
+    expect(suggestionsFor(types, '  ')).toEqual(types);
+    expect(suggestionsFor(types, 'принтер')).toEqual([]);
+  });
+
   it('suggest the models typed before, of the same type when it has any', () => {
     const more = [...items, item(4, { model: ' dell  p2217h ' }), item(5, { model: 'Asus VA24' }), item(6, { type: 'Флешка', model: 'Kingston' })];
     expect(itemModels(more, 'монітор')).toEqual(['Dell P2217H', 'Asus VA24']);
