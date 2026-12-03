@@ -29,6 +29,36 @@ describe('people', () => {
     expect(actions).toEqual(expect.arrayContaining(['person.create', 'person.update']));
   });
 
+  it('keep the optional rank, position, section and phone', async () => {
+    const editor = await addUser('editor');
+    const bare = (await webRequest(editor, 'POST', '/people', { name: 'Сидоренко Олег' })).body.person;
+    expect(bare).toMatchObject({ rank: '', position: '', section: '', phone: '', note: '' });
+
+    const created = await webRequest(editor, 'POST', '/people', {
+      name: 'Коваль Ігор',
+      rank: ' старший  солдат ',
+      position: 'оператор',
+      section: '3',
+      phone: '+380 67 123 45 67',
+    });
+    expect(created.body.person).toMatchObject({ rank: 'старший солдат', position: 'оператор', section: '3', phone: '+380 67 123 45 67' });
+    const id = created.body.person.id;
+
+    // A change keeps the fields it does not name.
+    const changed = await webRequest(editor, 'PATCH', `/people/${id}`, { section: '4', phone: '' });
+    expect(changed.body.person).toMatchObject({ name: 'Коваль Ігор', rank: 'старший солдат', position: 'оператор', section: '4', phone: '' });
+
+    expect((await webRequest(editor, 'PATCH', `/people/${id}`, { rank: 5 })).body.error.code).toBe('invalid_person');
+    expect((await webRequest(editor, 'PATCH', `/people/${id}`, { phone: '1'.repeat(51) })).body.error.code).toBe('invalid_person');
+
+    const admin = await addUser('admin');
+    const journal = await webRequest(admin, 'GET', '/audit?category=devices');
+    const update = journal.body.entries.find((e: { target: string; action: string }) => e.target === String(id) && e.action === 'person.update');
+    expect(update.details).toEqual({ section: ['3', '4'], phone: ['+380 67 123 45 67', ''] });
+    const create = journal.body.entries.find((e: { target: string; action: string }) => e.target === String(id) && e.action === 'person.create');
+    expect(create.details).toEqual({ name: 'Коваль Ігор', rank: 'старший солдат', position: 'оператор', section: '3', phone: '+380 67 123 45 67' });
+  });
+
   it('reject an empty or too long name', async () => {
     const editor = await addUser('editor');
     expect((await webRequest(editor, 'POST', '/people', { name: ' ' })).body.error.code).toBe('invalid_person');

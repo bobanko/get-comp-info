@@ -483,9 +483,11 @@ details.panel summary { font-weight: 600; }
 table.people td { vertical-align: middle; }
 table.people td:first-child { width: 1%; white-space: nowrap; }
 table.people tr.focused > td { background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface)); }
-table.people td input { width: 100%; }
+table.people td input { width: 100%; min-width: 90px; }
 table.people td.row-actions { width: 1%; white-space: nowrap; text-align: right; }
 table.people td.row-actions .button { margin-left: 4px; }
+.people-form input { flex: 1 1 160px; }
+table.people td.comment { width: 20%; max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* «Имущество»: the same inline editing as «Люди». */
 table.items td { vertical-align: middle; }
 table.items td:first-child { width: 1%; white-space: nowrap; }
@@ -731,12 +733,14 @@ details summary { cursor: pointer; }
   table.items td[data-col='updated'] { display: none; }
   table.items td.row-actions, table.people td.row-actions { order: 9; margin-left: auto; width: auto; }
 
-  /* People: number and name first, the note, then what they are linked to. */
+  /* People: number, rank and name first, position, section and phone under them, the note, then what they are linked to. */
   table.people td[data-col='id'] { order: 0; width: auto; }
+  table.people td[data-col='rank'] { order: 1; color: var(--muted); font-size: 13px; }
   table.people td[data-col='name'] { order: 1; flex: 1 1 auto; font-size: 15px; font-weight: 600; }
-  table.people td[data-col='note'] { order: 2; flex-basis: 100%; color: var(--muted); font-size: 13px; }
-  table.people td[data-col='user'], table.people td[data-col='owner'], table.people td[data-col='items'] { order: 3; font-size: 13px; }
-  table.people td[data-col='user']::before, table.people td[data-col='owner']::before, table.people td[data-col='items']::before {
+  table.people td:is([data-col='position'], [data-col='section'], [data-col='phone']) { order: 2; font-size: 13px; }
+  table.people td[data-col='note'] { order: 3; flex-basis: 100%; width: auto; max-width: none; white-space: normal; color: var(--muted); font-size: 13px; }
+  table.people td[data-col='user'], table.people td[data-col='owner'], table.people td[data-col='items'] { order: 4; font-size: 13px; }
+  table.people td[data-col='section']::before, table.people td[data-col='user']::before, table.people td[data-col='owner']::before, table.people td[data-col='items']::before {
     content: attr(data-label) ': '; color: var(--muted); font-size: 12px;
   }
   table.people td:is([data-col='user'], [data-col='owner'], [data-col='items']):has(> span.muted:only-child) { display: none; }

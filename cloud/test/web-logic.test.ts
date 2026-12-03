@@ -536,6 +536,8 @@ describe('people', () => {
     expect(ids(sortPeople(live, links, 'note'))).toEqual([3, 1, 2]);
     expect(ids(sortPeople(live, links, 'note', 'desc'))).toEqual([1, 3, 2]);
     expect(ids(sortPeople(live, links, 'user', 'desc'))).toEqual([3, 1, 2]);
+    const ranked = live.map((person, index) => ({ ...person, rank: ['солдат', '', 'сержант'][index] }));
+    expect(ids(sortPeople(ranked, links, 'rank'))).toEqual([3, 1, 2]);
     expect(ids(sortPeople(live, links, 'items'))).toEqual([1, 2, 3]);
     expect(ids(sortPeople(live, links, 'updated'))).toEqual([3, 2, 1]);
     expect(ids(sortPeople(live, links, 'unknown'))).toEqual([1, 2, 3]);
@@ -545,6 +547,8 @@ describe('people', () => {
     const entry = { kind: 'audit', category: 'devices', actor: 'a@example.com', actorName: 'Аня', actorKey: null, source: 'web', at: '' };
     expect(journalLine({ ...entry, action: 'person.create', target: '7', details: { name: 'Іваненко Іван' } })).toMatchObject({ what: 'Добавлен человек', object: 'Іваненко Іван · #7', href: '#/people/7' });
     expect(journalLine({ ...entry, action: 'person.update', target: '7', details: { note: ['', 'S1'] } }).object).toBe('#7: примечание «» → «S1»');
+    const changes = { name: ['Іван', 'Іван Коваль'], rank: ['', 'солдат'], phone: ['067', ''] };
+    expect(journalLine({ ...entry, action: 'person.update', target: '7', details: changes }).object).toBe('#7: Іван → Іван Коваль, звание «» → «солдат», телефон «067» → «»');
   });
 });
 

@@ -8,10 +8,23 @@ import { formatDate, hasRole, isBlank, personLinks, setPeople, sortPeople } from
 import { looseKey, queryWords, textMatches } from '../search-logic.js';
 import { invalidateDevices } from './devices.js';
 
+// The optional fields of a person besides the name, in the order of the forms (src/people.ts PERSON_TEXT_FIELDS).
+const FIELDS = [
+  { key: 'rank', label: t('Звание'), max: 100 },
+  { key: 'position', label: t('Должность'), max: 200 },
+  { key: 'section', label: t('Секция'), max: 100 },
+  { key: 'phone', label: t('Моб. телефон'), max: 50, type: 'tel' },
+  { key: 'note', label: t('Примечание'), max: 500 },
+];
+
 // The columns, keys of PERSON_SORT_KEYS (logic.js); the last column of the table holds the buttons.
 const COLUMNS = [
   { key: 'id', label: '№' },
+  { key: 'rank', label: t('Звание') },
   { key: 'name', label: 'ПІБ' },
+  { key: 'position', label: t('Должность') },
+  { key: 'section', label: t('Секция') },
+  { key: 'phone', label: t('Моб. телефон') },
   { key: 'note', label: t('Примечание') },
   { key: 'user', label: t('Пользователь компьютеров') },
   { key: 'owner', label: t('МВО компьютеров') },
@@ -63,6 +76,34 @@ const escapeTo = (cancel) => (event) => {
 
 const DELETE_BLOCKED = () => t('Сначала уберите человека из карточек устройств и из майна');
 
+// The inputs of a new or changed person: { name, rank, position, section, phone, note }.
+function personInputs(person = {}) {
+  const inputs = {
+    name: h('input', { value: person.name ?? '', maxlength: '200', placeholder: 'Прізвище Ім’я По батькові', 'aria-label': 'ПІБ', required: true }),
+  };
+  for (const field of FIELDS) {
+    inputs[field.key] = h('input', {
+      value: person[field.key] ?? '',
+      maxlength: String(field.max),
+      type: field.type,
+      placeholder: field.label,
+      'aria-label': field.label,
+    });
+  }
+  return inputs;
+}
+
+// The body of POST/PATCH /people.
+function personBody(inputs) {
+  return Object.fromEntries(Object.entries(inputs).map(([key, input]) => [key, input.value]));
+}
+
+// The mobile phone as a link that calls it.
+function phoneLink(phone, words = []) {
+  if (isBlank(phone)) return '';
+  return h('a', { href: 'tel:' + phone.replace(/[^\d+]/g, '') }, marked(phone, words));
+}
+
 function draw(context, people, links, view) {
   const { me, main } = context;
   const redraw = (changes = {}) => draw(context, people, links, { ...view, ...changes });
@@ -77,7 +118,9 @@ function draw(context, people, links, view) {
     const shown = sortPeople(people.filter((person) => matches(person, words)), links, state.sort.key, state.sort.direction);
     count.textContent = shown.length === people.length ? f('Всего: {0}', people.length) : f('Найдено: {0} из {1}', shown.length, people.length);
     replace(tbody, shown.map((person) => row(person, words)));
-    if (shown.length === 0) replace(tbody, h('tr', { class: 'empty-row' }, h('td', { colspan: '8', class: 'empty' }, t('Ничего не найдено.'))));
+    if (shown.length === 0) {
+      replace(tbody, h('tr', { class: 'empty-row' }, h('td', { colspan: String(COLUMNS.length + 1), class: 'empty' }, t('Ничего не найдено.'))));
+    }
   };
 
   const headRow = h('tr');
@@ -98,8 +141,12 @@ function draw(context, people, links, view) {
       'tr',
       { id: 'person-' + person.id },
       h('td', { class: 'mono muted', 'data-col': 'id' }, marked('#' + person.id, words)),
+      h('td', { 'data-col': 'rank' }, marked(person.rank, words)),
       h('td', { 'data-col': 'name' }, h('a', { href: '#/people/' + person.id }, marked(person.name, words))),
-      h('td', { class: 'comment', 'data-col': 'note' }, marked(person.note, words)),
+      h('td', { 'data-col': 'position' }, marked(person.position, words)),
+      h('td', { 'data-col': 'section', 'data-label': t('Секция') }, marked(person.section, words)),
+      h('td', { class: 'nowrap', 'data-col': 'phone' }, phoneLink(person.phone, words)),
+      h('td', { class: 'comment', 'data-col': 'note', title: person.note || undefined }, marked(person.note, words)),
       h('td', { 'data-col': 'user', 'data-label': t('Пользователь') }, deviceList(own.userId)),
       h('td', { 'data-col': 'owner', 'data-label': t('МВО компьютеров') }, deviceList(own.ownerId)),
       h('td', { class: 'nowrap', 'data-col': 'items', 'data-label': t('МВО майна') }, itemsLink(person.id, own.items)),
@@ -113,12 +160,11 @@ function draw(context, people, links, view) {
   }
 
   function editRow(person, own) {
-    const name = h('input', { value: person.name, maxlength: '200', 'aria-label': 'ПІБ' });
-    const note = h('input', { value: person.note, maxlength: '500', 'aria-label': t('Примечание'), placeholder: t('підрозділ, посада…') });
+    const inputs = personInputs(person);
     const linked = own.userId.length + own.ownerId.length + (own.items ?? 0);
     const save = async () => {
       try {
-        await api('/people/' + person.id, { method: 'PATCH', body: { name: name.value, note: note.value } });
+        await api('/people/' + person.id, { method: 'PATCH', body: personBody(inputs) });
         invalidateDevices();
         toast(t('Сохранено.'));
         await reload();
@@ -140,8 +186,12 @@ function draw(context, people, links, view) {
       'tr',
       { id: 'person-' + person.id, class: 'focused', onkeydown: escapeTo(cancelEdit) },
       h('td', { class: 'mono muted', 'data-col': 'id' }, '#' + person.id),
-      h('td', { 'data-col': 'name' }, name),
-      h('td', { 'data-col': 'note' }, note),
+      h('td', { 'data-col': 'rank' }, inputs.rank),
+      h('td', { 'data-col': 'name' }, inputs.name),
+      h('td', { 'data-col': 'position' }, inputs.position),
+      h('td', { 'data-col': 'section' }, inputs.section),
+      h('td', { 'data-col': 'phone' }, inputs.phone),
+      h('td', { 'data-col': 'note' }, inputs.note),
       h('td', { 'data-col': 'user', 'data-label': t('Пользователь') }, deviceList(own.userId)),
       h('td', { 'data-col': 'owner', 'data-label': t('МВО компьютеров') }, deviceList(own.ownerId)),
       h('td', { class: 'nowrap', 'data-col': 'items', 'data-label': t('МВО майна') }, itemsLink(person.id, own.items)),
@@ -163,7 +213,7 @@ function draw(context, people, links, view) {
 
   const { toolbar, search } = listToolbar({
     name: 'people-filter',
-    placeholder: t('Поиск: ПІБ, примечание, номер'),
+    placeholder: t('Поиск: ПІБ, звание, должность, секция, телефон, примечание, номер'),
     query: state.query,
     onQuery: (query) => {
       state.query = query;
@@ -204,13 +254,13 @@ function draw(context, people, links, view) {
     window.scrollTo(0, 0);
     panel.querySelector('input')?.focus();
   } else if (view.editing !== null) {
-    tbody.querySelector('tr.focused input')?.focus();
+    tbody.querySelector("tr.focused td[data-col='name'] input")?.focus();
   } else {
     focusSearch(search, state.query);
   }
 }
 
-// The card of one person: name and note, the computers where the person is the user or the МВО, the property.
+// The card of one person: name and details, the computers where the person is the user or the МВО, the property.
 function drawPerson(context, people, devices, items, id, view) {
   const { me, main } = context;
   const back = h('a', { class: 'back', href: '#/people' }, t('← Особовий склад'));
@@ -240,17 +290,16 @@ function drawPerson(context, people, devices, items, id, view) {
   let head;
   if (view.editing) {
     const cancel = () => redraw({ editing: false });
-    const name = h('input', { value: person.name, maxlength: '200', 'aria-label': 'ПІБ' });
-    const note = h('input', { value: person.note, maxlength: '500', 'aria-label': t('Примечание'), placeholder: t('підрозділ, посада…') });
+    const inputs = personInputs(person);
     head = h(
       'form',
       {
-        class: 'panel inline-form',
+        class: 'panel inline-form people-form',
         onkeydown: escapeTo(cancel),
         onsubmit: async (event) => {
           event.preventDefault();
           try {
-            await api('/people/' + person.id, { method: 'PATCH', body: { name: name.value, note: note.value } });
+            await api('/people/' + person.id, { method: 'PATCH', body: personBody(inputs) });
             invalidateDevices();
             toast(t('Сохранено.'));
             await renderPeople(context, id);
@@ -259,16 +308,29 @@ function drawPerson(context, people, devices, items, id, view) {
           }
         },
       },
-      name,
-      note,
+      Object.values(inputs),
       h('button', { class: 'button primary', type: 'submit' }, t('Сохранить')),
       h('button', { class: 'button', type: 'button', title: t('Отмена (Esc)'), onclick: cancel }, t('Отмена')),
     );
   } else {
+    // «№12 · солдат · оператор · Секция: 3 · +380…»; the note under it.
+    const details = [
+      `№${person.id}`,
+      person.rank,
+      person.position,
+      isBlank(person.section) ? '' : `${t('Секция')}: ${person.section}`,
+      phoneLink(person.phone),
+    ].filter((part) => part !== '' && part !== null && part !== undefined);
     head = h(
       'div',
       { class: 'card-head' },
-      h('div', {}, h('h1', {}, person.name), h('p', { class: 'muted' }, `№${person.id}`, person.note ? ` · ${person.note}` : '')),
+      h(
+        'div',
+        {},
+        h('h1', {}, person.name),
+        h('p', { class: 'muted' }, details.map((part, index) => [index > 0 ? ' · ' : '', part])),
+        !isBlank(person.note) && h('p', { class: 'muted' }, person.note),
+      ),
       h(
         'div',
         { class: 'actions' },
@@ -371,26 +433,27 @@ function drawPerson(context, people, devices, items, id, view) {
     h('p', { class: 'muted small', title: person.updatedBy }, f('Изменено {0}', formatDate(person.updatedAt))),
     itemPanel && peopleDatalist(people),
   );
-  if (itemPanel) {
+  if (view.editing) {
+    head.querySelector('input')?.focus();
+  } else if (itemPanel) {
     itemPanel.scrollIntoView({ block: 'center' });
     itemPanel.querySelector('input')?.focus();
   }
 }
 
 function addForm(reload, cancel) {
-  const name = h('input', { maxlength: '200', placeholder: 'Прізвище Ім’я По батькові', 'aria-label': 'ПІБ', required: true });
-  const note = h('input', { maxlength: '500', placeholder: t('підрозділ, посада…'), 'aria-label': t('Примечание') });
+  const inputs = personInputs();
   const save = h('button', { class: 'button primary', type: 'submit' }, t('Добавить'));
   return h(
     'form',
     {
-      class: 'inline-form',
+      class: 'inline-form people-form',
       onkeydown: escapeTo(cancel),
       onsubmit: async (event) => {
         event.preventDefault();
         save.disabled = true;
         try {
-          const { person } = await api('/people', { method: 'POST', body: { name: name.value, note: note.value } });
+          const { person } = await api('/people', { method: 'POST', body: personBody(inputs) });
           toast(f('Добавлен: {0}, №{1}.', person.name, person.id));
           state.query = '';
           await reload();
@@ -400,17 +463,17 @@ function addForm(reload, cancel) {
         }
       },
     },
-    name,
-    note,
+    Object.values(inputs),
     save,
     h('button', { class: 'button', type: 'button', title: t('Отмена (Esc)'), onclick: cancel }, t('Отмена')),
   );
 }
 
-// As in the device list: every word somewhere, as typed or in another alphabet.
+// As in the device list: every word somewhere, as typed or in another alphabet; the phone also by its digits alone.
 function matches(person, words) {
   if (words.length === 0) return true;
-  const text = `#${person.id}\n${person.name}\n${person.note}`.toLowerCase();
+  const phoneDigits = (person.phone ?? '').replace(/\D/g, '');
+  const text = [`#${person.id}`, person.name, ...FIELDS.map((field) => person[field.key] ?? ''), phoneDigits].join('\n').toLowerCase();
   const key = looseKey(text).key;
   return words.every((word) => textMatches(text, word, key));
 }

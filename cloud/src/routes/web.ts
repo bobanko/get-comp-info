@@ -14,7 +14,19 @@ import {
 import { fail, isPlainObject, nowIso, readJsonObject, requireRole } from '../http';
 import { buildDownload, describeDownloads, getCurrentRelease, getCurrentSuspectorRelease, isDownloadKind, listReleases, makeCurrent } from '../releases';
 import { createItem, deleteItem, itemChanges, listItems, parseItemId, updateItem, validateItem } from '../items';
-import { checkPersonRefs, createPerson, deletePerson, devicesOfPerson, listPeople, parsePersonId, updatePerson, validatePerson } from '../people';
+import {
+  checkPersonRefs,
+  createPerson,
+  deletePerson,
+  devicesOfPerson,
+  listPeople,
+  parsePersonId,
+  personChanges,
+  personDetails,
+  updatePerson,
+  validatePerson,
+  type PersonValue,
+} from '../people';
 import { getSetting, getSettingHistory, NETWORK_KEY, putSetting, validateNetworkSettings, type NetworkSettings } from '../settings';
 import { TRIGGER_WORDS_KEY, validateTriggerWords, type TriggerWordsValue } from '../trigger-words';
 import { hasRole, isRole, toUser, type AppEnv, type UserRow } from '../types';
@@ -307,9 +319,9 @@ webApi.get('/people', async (c) => {
 
 webApi.post('/people', async (c) => {
   requireRole(c, 'editor');
-  const value = validatePerson(await readJsonObject(c), false) as { name: string; note: string };
+  const value = validatePerson(await readJsonObject(c), false) as PersonValue;
   const person = await createPerson(c.env.DB, value, c.get('user'));
-  await audit(c, 'person.create', String(person.id), { name: person.name, note: person.note });
+  await audit(c, 'person.create', String(person.id), personDetails(person));
   return c.json({ person }, 201);
 });
 
@@ -317,9 +329,7 @@ webApi.patch('/people/:id', async (c) => {
   requireRole(c, 'editor');
   const id = parsePersonId(c.req.param('id'));
   const { before, after } = await updatePerson(c.env.DB, id, validatePerson(await readJsonObject(c), true), c.get('user'));
-  const changes: Record<string, [string, string]> = {};
-  if (before.name !== after.name) changes.name = [before.name, after.name];
-  if (before.note !== after.note) changes.note = [before.note, after.note];
+  const changes = personChanges(before, after);
   if (Object.keys(changes).length > 0) await audit(c, 'person.update', String(id), changes);
   return c.json({ person: after });
 });

@@ -405,7 +405,11 @@ export function sortItems(items, key, direction = 'asc') {
 // each person is responsible for (pages/people.js). Linked devices and items sort by how many there are.
 export const PERSON_SORT_KEYS = {
   id: (person) => person.id,
+  rank: (person) => person.rank,
   name: (person) => person.name,
+  position: (person) => person.position,
+  section: (person) => person.section,
+  phone: (person) => person.phone,
   note: (person) => person.note,
   user: (person, links) => links.get(person.id)?.userId.length || null,
   owner: (person, links) => links.get(person.id)?.ownerId.length || null,
@@ -560,7 +564,9 @@ export function journalLine(entry) {
     case 'audit:person.update': {
       const parts = [];
       if (d.name) parts.push(`${d.name[0]} → ${d.name[1]}`);
-      if (d.note) parts.push(f('примечание «{0}» → «{1}»', d.note[0], d.note[1]));
+      for (const [field, label] of Object.entries(PERSON_FIELD_NAMES)) {
+        if (Array.isArray(d[field])) parts.push(`${label} «${d[field][0] ?? ''}» → «${d[field][1] ?? ''}»`);
+      }
       return { what: t('Изменён человек'), ...object(`#${entry.target}: ${parts.join(', ')}`, '#/people/' + entry.target) };
     }
     case 'audit:person.delete':
@@ -581,6 +587,8 @@ function itemName(details) {
   const text = [details.type, details.model].filter((v) => !isBlank(v)).join(' ');
   return `${text}${details.serial ? ', ' + details.serial : ''}`;
 }
+
+const PERSON_FIELD_NAMES = { rank: t('звание'), position: t('должность'), section: t('секция'), phone: t('телефон'), note: t('примечание') };
 
 const ITEM_FIELD_NAMES = { type: t('тип'), model: t('модель'), serial: t('серийный номер'), location: t('место'), ownerId: 'МВО', note: t('примечание') };
 
