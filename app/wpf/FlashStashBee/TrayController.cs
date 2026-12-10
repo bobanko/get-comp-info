@@ -250,13 +250,33 @@ namespace CompInfo.Wpf
             excluded.Clear();
             foreach (string s in (settings.Get("excludeSerials", "") ?? "").Split(new[] { ',', ';', ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
                 excluded.Add(s.Trim());
-            // Stop a running copy of a flash drive that has just been blacklisted.
+            CancelExcluded();
+        }
+
+        // Stop a running copy of a blacklisted flash drive: one just added to the list, or one whose serial
+        // became known only after its copy had started.
+        void CancelExcluded()
+        {
             foreach (DriveRow d in present)
                 if (d.Serial.Length > 0 && excluded.Contains(d.Serial) && jobs.ContainsKey(d.Letter))
                 {
                     jobs[d.Letter].Cancel();
                     jobs.Remove(d.Letter);
                 }
+        }
+
+        // A volume is ready before Windows' storage WMI links it to its USB disk, so right after insertion the
+        // serial may still be unknown. Without the serial the blacklist cannot be checked: wait for it a little
+        // before copying. A drive that never gets one (a card reader that is not on USB) is copied after the wait.
+        static readonly TimeSpan SerialWait = TimeSpan.FromSeconds(10);
+        readonly Dictionary<string, DateTime> serialWaitSince = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+
+        bool WaitingForSerial(DriveRow d)
+        {
+            if (d.Serial.Length > 0) return false;
+            DateTime since;
+            if (!serialWaitSince.TryGetValue(d.Letter, out since)) serialWaitSince[d.Letter] = since = DateTime.Now;
+            return DateTime.Now - since < SerialWait;
         }
 
         // ---------- polling and copying ----------
@@ -267,10 +287,13 @@ namespace CompInfo.Wpf
             public long Used;
         }
 
-        List<DriveRow> Scan()
+        // known: the letters already taken in (copied, skipped or present at startup); only a new letter is worth
+        // asking WMI again for, so a drive that never has a serial does not cost a WMI query on every poll.
+        List<DriveRow> Scan(HashSet<string> known)
         {
             var list = new List<DriveRow>();
             Dictionary<string, string> usb = null;
+            bool refreshed = false;
             foreach (DriveInfo d in DriveInfo.GetDrives())
             {
                 // Only removable volumes qualify. Check the type before touching the filesystem.
@@ -279,8 +302,16 @@ namespace CompInfo.Wpf
                 try { ready = d.IsReady; } catch (Exception) { ready = false; }
                 if (!ready) continue;
 
-                if (usb == null) usb = UsbInfo();
                 string letter = d.Name.Substring(0, 1);
+                if (usb == null) usb = UsbInfo(false);
+                // A letter the cached map does not know (or knows without a serial) is a fresh insertion:
+                // the cache was made before it, so ask WMI again instead of waiting out the cache interval.
+                string cached;
+                if (!refreshed && !known.Contains(letter) && (!usb.TryGetValue(letter, out cached) || string.IsNullOrEmpty(cached)))
+                {
+                    usb = UsbInfo(true);
+                    refreshed = true;
+                }
 
                 var row = new DriveRow();
                 row.Letter = letter;
@@ -302,9 +333,9 @@ namespace CompInfo.Wpf
         }
 
         // Letter -> serial for USB disks (core, BusType=7). The serial may be empty.
-        Dictionary<string, string> UsbInfo()
+        Dictionary<string, string> UsbInfo(bool fresh)
         {
-            if (usbInfoCache != null && (DateTime.Now - usbInfoAt).TotalSeconds < 4) return usbInfoCache;
+            if (!fresh && usbInfoCache != null && (DateTime.Now - usbInfoAt).TotalSeconds < 4) return usbInfoCache;
             usbInfoCache = FlashDrives.UsbSerials();
             usbInfoAt = DateTime.Now;
             return usbInfoCache;
@@ -316,7 +347,8 @@ namespace CompInfo.Wpf
             scanning = true;
             try
             {
-                List<DriveRow> drives = await Task.Run(Scan);
+                var known = new HashSet<string>(seen.Keys, StringComparer.OrdinalIgnoreCase);
+                List<DriveRow> drives = await Task.Run(() => Scan(known));
                 if (disposed) return;
                 present = drives;
                 if (!initialized)
@@ -348,9 +380,11 @@ namespace CompInfo.Wpf
         void ProcessVolumes()
         {
             FinishCopies();
+            CancelExcluded();
             if (App.Updates.Installing) return;
             // Current volumes; new (or swapped) ones are copied.
             var current = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var stillWaiting = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (DriveRow d in present)
             {
                 current[d.Letter] = d.Signature;
@@ -358,6 +392,13 @@ namespace CompInfo.Wpf
                 if (d.Serial.Length > 0 && excluded.Contains(d.Serial)) continue;   // blacklist
                 bool isNew = !seen.ContainsKey(d.Letter) || seen[d.Letter] != d.Signature;
                 if (!isNew || jobs.ContainsKey(d.Letter)) continue;
+                if (WaitingForSerial(d))
+                {
+                    // Not remembered as seen: the next poll looks at it again, with its serial by then.
+                    current.Remove(d.Letter);
+                    stillWaiting.Add(d.Letter);
+                    continue;
+                }
 
                 if (opts.MaxBytes > 0 && d.Used > opts.MaxBytes)
                 {
@@ -370,6 +411,8 @@ namespace CompInfo.Wpf
             // Remember the inserted volumes; forget the removed ones.
             seen.Clear();
             foreach (KeyValuePair<string, string> kv in current) seen[kv.Key] = kv.Value;
+            foreach (string letter in new List<string>(serialWaitSince.Keys))
+                if (!stillWaiting.Contains(letter)) serialWaitSince.Remove(letter);
 
             UpdateIcon();
         }
