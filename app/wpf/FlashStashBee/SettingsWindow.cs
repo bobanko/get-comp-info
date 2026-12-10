@@ -518,7 +518,7 @@ namespace CompInfo.Wpf
         {
             var about = new AboutWindow(
                 new BitmapImage(new Uri("pack://application:,,,/flashstashbee.png")),
-                "Flash[Stash]Bee", "Violet", "flashstashbee@chagear.top", "FlashStashBee",
+                "Flash[Stash]Bee", "Violet", "flashstashbee@chagear.top", "flashstashbee",
                 L.T("Фоновая утилита: копирует вставленную флешку в папку на диске."),
                 Sections, settings.Set,
                 L.T("Висит в трее. Вставили флешку — её содержимое само копируется в папку на диске."),

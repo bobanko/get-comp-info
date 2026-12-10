@@ -120,7 +120,8 @@ namespace CompInfo.Wpf
             mailRow.Children.Add(copied);
             Text.Children.Add(mailRow);
             // the page of this program on the site (chagear.top/suspector), not the main page
-            string link = Site + "/" + page;
+            // lowercase: the site's paths are lowercase and Cloudflare matches them case-sensitively
+            string link = Site + "/" + page.ToLowerInvariant();
             AddLink(Glyph.Globe, link, null, delegate { OpenUrl("https://" + link + "/"); }, true);
         }
 
