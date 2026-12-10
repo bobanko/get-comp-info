@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="uk" data-accent="teal">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SupraWeed</title>
+  <meta name="description" content="SupraWeed — супровідний лист до звіту: архів, розмір, контрольна сума і готовий документ Word із шаблону.">
+  <link rel="icon" type="image/png" href="/img/supraweed.png">
+  <link rel="apple-touch-icon" href="/img/supraweed.png">
+  <link rel="stylesheet" href="/landing.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span aria-hidden="true">⚙️ </span>cha<span class="gear">gear</span><span class="top">.top</span></a>
+    <a class="back" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg><span>Усі програми</span></a>
+  </header>
+  <main>
+    <section class="hero">
+      <img src="/img/supraweed.png" alt="" width="200" height="200">
+      <div>
+        <h1>Supra<span class="accent">Weed</span></h1>
+        <p class="tagline">Супровідний лист до звіту: архів, розмір, контрольна сума і готовий документ Word із шаблону — перетягнули файли, і все.</p>
+        <div class="download">
+          <span class="button disabled" aria-disabled="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+            Незабаром
+          </span>
+          <span class="meta">Версія <span class="mono">{{SUPRAWEED_VERSION}}</span> · Windows 10 і 11 · поки що є <a href="/hashpot/">HashPot</a></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="card">
+        <h2><span class="icon" style="--icon: url('/img/icons/export.png')" aria-hidden="true"></span>Що готує</h2>
+        <ul>
+          <li>внутрішній архів із документами;</li>
+          <li>супровідний лист .docx: дати, номер, назва архіву, розмір, контрольна сума, список файлів;</li>
+          <li>зовнішній архів: внутрішній архів разом із листом.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2><span class="icon" style="--icon: url('/img/icons/check.png')" aria-hidden="true"></span>Контрольна сума</h2>
+        <p>Рахується так само, як у Exl_win.exe — звірено на тестових файлах і реальних звітах. Розмір — як у підказці Провідника, наприклад «41,7 КБ».</p>
+      </div>
+      <div class="card">
+        <h2><span class="icon" style="--icon: url('/img/icons/database.png')" aria-hidden="true"></span>Довідники</h2>
+        <p>Підрозділи, підписанти й шаблони вибираються зі списків із пошуком: досить почати друкувати будь-яку частину. Вибір запам’ятовується, дата за замовчуванням — сьогодні.</p>
+      </div>
+      <div class="card">
+        <h2><span class="icon" style="--icon: url('/img/icons/lock.png')" aria-hidden="true"></span>Конфіденційність</h2>
+        <p>Усе робиться на цьому комп’ютері: програма нічого не надсилає і не потребує інтернету. Службові файли Office, приховані й системні файли до архіву не потрапляють.</p>
+      </div>
+      <div class="card wide">
+        <h2>Як користуватися</h2>
+        <ol class="steps">
+          <li>Перетягніть документи — один, кілька або папку — на <strong>SupraWeed.exe</strong> чи у вікно програми.</li>
+          <li>Введіть номер супровідного листа й номер розпорядження і натисніть <strong>Сформувати</strong> (або Enter).</li>
+          <li>Результат з’явиться в окремій папці поруч із першим файлом; <strong>Відкрити лист</strong> відкриває документ у Word.</li>
+        </ol>
+      </div>
+    </section>
+
+  </main>
+  <footer>© {{YEAR}} Chagear · SupraWeed</footer>
+</body>
+</html>

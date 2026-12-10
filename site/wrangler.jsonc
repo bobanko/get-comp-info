@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "chagear-site",
+  "compatibility_date": "2026-10-01",
+  // Static pages from ./public. worker.js serves SUSpector downloads from the Comp Info Worker, sends links with
+  // capitals to the lowercase page and otherwise answers a missing path with public/404.html. It runs first for
+  // every request, so a miss always reaches it (the 404 page would otherwise answer without the Worker).
+  "main": "worker.js",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": true
+  },
+  // The Comp Info Worker (../get-comp-info/cloud), reached directly, not over the comp-info subdomain.
+  "services": [{ "binding": "COMP_INFO", "service": "comp-info" }],
+  "routes": [{ "pattern": "chagear.top", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}

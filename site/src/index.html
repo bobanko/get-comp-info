@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chagear</title>
+<meta name="description" content="Програми Chagear: HashPot, Chagear Тулбокс, SUSpector, youSBee, FlashStashBee, SupraWeed, Заявки та Офіс-трекер.">
+<meta name="color-scheme" content="dark">
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+  :root {
+    --bg: #0d1013;
+    --bg-glow: #12301f;
+    --card: #161b20;
+    --card-border: #242c33;
+    --text: #e8ecef;
+    --muted: #8b969f;
+    --accent: #3fbf7f;
+    --accent-2: #9aa7b1;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(1100px 600px at 50% -10%, var(--bg-glow), transparent 70%),
+      var(--bg);
+    color: var(--text);
+    font: 16px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+  }
+  main {
+    width: 100%;
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 64px 16px 32px;
+    flex: 1;
+  }
+  header { text-align: center; margin-bottom: 48px; }
+  .brand {
+    margin: 0;
+    font-size: clamp(36px, 7vw, 56px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .brand .top { color: var(--accent); }
+  .brand .gear { color: var(--accent-2); }
+  .brand .cog { margin-right: .15em; }
+  .tagline { margin: 8px 0 0; color: var(--muted); font-size: 18px; }
+
+  /* Three cards per row; an unfinished last row stays centred. */
+  .apps {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 20px;
+  }
+  .app {
+    flex: 0 1 calc((100% - 40px) / 3);
+    min-width: 260px;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+    padding: 28px 24px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .app img { width: 112px; height: 112px; }
+  .app h2 { margin: 16px 0 4px; font-size: 24px; }
+  /* The coloured part of a program name, as on its landing page. */
+  .app h2 .hl { color: var(--hl); }
+  .version {
+    margin: 0;
+    color: var(--muted);
+    font: 14px/1.4 Consolas, "Cascadia Mono", ui-monospace, monospace;
+  }
+  .app p.about { margin: 14px 0 22px; color: #c3cbd1; flex: 1; }
+
+  .download {
+    width: 100%;
+    padding: 12px 16px;
+    border-radius: 10px;
+    border: 1px dashed #3a454e;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-weight: 600;
+    cursor: not-allowed;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .download svg { width: 18px; height: 18px; flex: none; }
+  a.download {
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: #06140c;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background-color .15s, border-color .15s;
+  }
+  a.download:hover { background: #52d190; border-color: #52d190; }
+  a.download:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+  a.download .size { font-weight: 400; opacity: .75; white-space: nowrap; }
+  .app p.about:has(+ .note) { margin-bottom: 8px; }
+  /* Download now and the landing page with the description. */
+  .actions { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+  a.download.more {
+    background: transparent;
+    border-color: #3a454e;
+    color: var(--text);
+  }
+  a.download.more:hover { background: transparent; border-color: var(--accent); color: var(--accent); }
+  .app.paused img { filter: grayscale(.85); opacity: .7; }
+  .note { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+
+  @media (max-width: 600px) {
+    .app { flex-basis: 100%; }
+  }
+
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 14px;
+    padding: 24px 16px 32px;
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 class="brand"><span class="cog" aria-hidden="true">⚙️</span>cha<span class="gear">gear</span><span class="top">.top</span></h1>
+    <p class="tagline">Невеликі програми для щоденної роботи</p>
+  </header>
+
+  <section class="apps">
+    <article class="app">
+      <img src="img/hashpot.png" alt="">
+      <h2>Hash<span class="hl" style="--hl: #3fbf7f">Pot</span></h2>
+      <p class="version">версія {{HASHPOT_VERSION}}</p>
+      <p class="about">Розмір і контрольна сума файлу — так само, як у Exl_win.exe. Перетягніть готовий архів у вікно і скопіюйте рядок для супровідного листа.</p>
+      <p class="note">Windows 10/11, без встановлення</p>
+      <div class="actions">
+        <a class="download" href="download/HashPot.exe" download>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+          Завантажити <span class="size">· {{HASHPOT_SIZE}}</span>
+        </a>
+        <a class="download more" href="hashpot/">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+          Детальніше
+        </a>
+      </div>
+    </article>
+
+    <article class="app">
+      <img src="img/toolbox.png" alt="">
+      <h2>Chagear <span class="hl" style="--hl: #79a6e8">Тулбокс</span></h2>
+      <p class="version">версія {{TOOLBOX_VERSION}}</p>
+      <p class="about">Набір утиліт для обслуговування комп’ютерів: відомості про ПК, мережа, перевірки та пошук документів.</p>
+      <div class="actions">
+        <button class="download" type="button" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+          Незабаром
+        </button>
+        <a class="download more" href="toolbox/">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+          Детальніше
+        </a>
+      </div>
+    </article>
+
+    <article class="app">
+      <img src="img/suspector.png" alt="">
+      <h2><span class="hl" style="--hl: #a585ff">SUS</span>pector</h2>
+      <p class="version">версія {{SUSPECTOR_VERSION}}</p>
+      <p class="about">Перевірка та підготовка комп’ютера перед зовнішньою перевіркою: домен, антивірус, VPN, OneDrive, паролі Windows і ДСК-документи. Усе локально.</p>
+      <p class="note">Windows 10/11, без встановлення</p>
+      <div class="actions">
+        <a class="download" href="download/SUSpector.exe" download>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+          Завантажити
+        </a>
+        <a class="download more" href="suspector/">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+          Детальніше
+        </a>
+      </div>
+    </article>
+
+    <article class="app">
+      <img src="img/yousbee.png" alt="">
+      <h2>you<span class="hl" style="--hl: #f5b82e">SBee</span></h2>
+      <p class="version">версія {{YOUSBEE_VERSION}}</p>
+      <p class="about">Серійні номери флешок і USB-дисків: підключили, скопіювали, вставили в заявку. Список оновлюється сам.</p>
+      <p class="note">Windows 10/11, без встановлення</p>
+      <div class="actions">
+        <a class="download" href="download/youSBee.exe" download>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+          Завантажити <span class="size">· {{YOUSBEE_SIZE}}</span>
+        </a>
+        <a class="download more" href="yousbee/">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+          Детальніше
+        </a>
+      </div>
+    </article>
+
+    <article class="app">
+      <img src="img/flashstashbee.png" alt="">
+      <h2>Flash<span class="hl" style="--hl: #a78bfa">StashBee</span></h2>
+      <p class="version">версія {{FLASHSTASHBEE_VERSION}}</p>
+      <p class="about">Утиліта в треї: вставили флешку — її вміст копіюється в папку на диску. Інкрементально, одна папка на флешку, без встановлення й без мережі.</p>
+      <div class="actions">
+        <a class="download" href="download/FlashStashBee.exe" download>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+          Завантажити <span class="size">· {{FLASHSTASHBEE_SIZE}}</span>
+        </a>
+        <a class="download more" href="flashstashbee/">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+          Детальніше
+        </a>
+      </div>
+    </article>
+
+    <article class="app">
+      <img src="img/supraweed.png" alt="">
+      <h2>Supra<span class="hl" style="--hl: #3cc8bb">Weed</span></h2>
+      <p class="version">версія {{SUPRAWEED_VERSION}}</p>
+      <p class="about">Супровідні листи: архів, розмір, контрольна сума і готовий документ із шаблону — перетягнули файли, і все.</p>
+      <div class="actions">
+        <button class="download" type="button" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+          Незабаром
+        </button>
+        <a class="download more" href="supraweed/">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+          Детальніше
+        </a>
+      </div>
+    </article>
+
+    <article class="app">
+      <img src="img/zayavki.png" alt="">
+      <h2>Заявки</h2>
+      <p class="version">для внутрішнього використання</p>
+      <p class="about">Заявки на облікові записи та USB-носії: дані вводяться один раз, а логін, документи Word і тексти форм готуються самі.</p>
+      <button class="download" type="button" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+        Внутрішня програма
+      </button>
+    </article>
+
+    <article class="app paused">
+      <img src="img/office.png" alt="">
+      <h2>Офіс-трекер</h2>
+      <p class="version">розробку призупинено</p>
+      <p class="about">Хто зараз в офісі: присутність працівників за їхніми телефонами в Wi-Fi мережі, без відміток і журналів.</p>
+      <button class="download" type="button" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5v14"/><path d="M15 5v14"/></svg>
+        Призупинено
+      </button>
+    </article>
+  </section>
+</main>
+<footer>© {{YEAR}} Chagear</footer>
+</body>
+</html>

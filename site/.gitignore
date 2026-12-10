@@ -1,0 +1,6 @@
+node_modules/
+.wrangler/
+public/download/
+# pages build.js writes from src/
+public/index.html
+public/*/index.html

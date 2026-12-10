@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="uk" data-accent="steel">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chagear Тулбокс</title>
+  <meta name="description" content="Chagear Тулбокс — набір утиліт для обслуговування комп’ютерів: відомості про ПК, мережа, ім’я та домен, пошук документів і спільна база.">
+  <link rel="icon" type="image/png" href="/img/toolbox.png">
+  <link rel="apple-touch-icon" href="/img/toolbox.png">
+  <link rel="stylesheet" href="/landing.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span aria-hidden="true">⚙️ </span>cha<span class="gear">gear</span><span class="top">.top</span></a>
+    <a class="back" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg><span>Усі програми</span></a>
+  </header>
+  <main>
+    <section class="hero">
+      <img src="/img/toolbox.png" alt="" width="200" height="200">
+      <div>
+        <h1>Chagear <span class="accent">Тулбокс</span></h1>
+        <p class="tagline">Набір утиліт для обслуговування комп’ютерів: відомості про ПК, мережа, ім’я та домен, пошук документів — в одному вікні, просто з флешки.</p>
+        <div class="download">
+          <span class="button disabled" aria-disabled="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+            Завантаження — незабаром
+          </span>
+          <span class="meta">Версія <span class="mono">{{TOOLBOX_VERSION}}</span> · Windows 10 і 11</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="card">
+        <h2><span class="icon" style="--icon: url('/img/icons/computer.png')" aria-hidden="true"></span>Відомості про комп’ютер</h2>
+        <p>Ім’я, серійний номер, мережа та інші відомості про ПК зберігаються в базу на флешці. Базу можна переглянути, відкрити картку комп’ютера і вивантажити в CSV.</p>
+      </div>
+      <div class="card">
+        <h2><span class="icon" style="--icon: url('/img/icons/network.png')" aria-hidden="true"></span>Мережа</h2>
+        <p>IP-адреса, маска, шлюз і DNS проводового адаптера за профілями корпусів або автоматично (DHCP). Швидкий пінг: своя адреса, шлюз, DNS, далі домен або інтернет.</p>
+      </div>
+      <div class="card">
+        <h2><span class="icon" style="--icon: url('/img/icons/domain.png')" aria-hidden="true"></span>Ім’я та домен</h2>
+        <p>Перейменування комп’ютера за правилами іменування, введення в домен і виведення з нього — з перевіркою після перезавантаження.</p>
+      </div>
+      <div class="card">
+        <h2><span class="icon" style="--icon: url('/img/icons/search.png')" aria-hidden="true"></span>Пошук документів</h2>
+        <p>Фраза в назвах файлів і в тексті документів Word, Excel, PowerPoint, LibreOffice, RTF і текстових файлів на локальних дисках і в кошику.</p>
+      </div>
+      <div class="card">
+        <h2><span class="icon" style="--icon: url('/img/icons/database.png')" aria-hidden="true"></span>Спільна база</h2>
+        <p>Записи з флешки синхронізуються зі спільною базою в хмарі, а нові версії програми приходять звідти ж.</p>
+      </div>
+      <div class="card">
+        <h2><span class="icon" style="--icon: url('/img/icons/shield.png')" aria-hidden="true"></span>Окремі програми</h2>
+        <p>Перевірка кібербезпеки — <a href="/suspector/">SUSpector</a>, серійні номери флешок — <a href="/yousbee/">youSBee</a>. Обидві запускаються самі по собі, без Тулбокса.</p>
+      </div>
+      <div class="card wide">
+        <h2>Як працює</h2>
+        <ol class="steps">
+          <li>Програма — один файл на флешці, нічого не встановлює.</li>
+          <li>Права адміністратора потрібні лише для налаштування мережі, зміни імені та роботи з доменом — ці розділи позначено щитом.</li>
+        </ol>
+      </div>
+    </section>
+
+  </main>
+  <footer>© {{YEAR}} Chagear · Chagear Тулбокс</footer>
+</body>
+</html>

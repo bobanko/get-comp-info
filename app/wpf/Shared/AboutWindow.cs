@@ -27,7 +27,7 @@ namespace CompInfo.Wpf
         // name marks its coloured part in square brackets («you[SBee]»), highlightKey is its colour (a WpfTheme key);
         // intro may be null; sections = heading, text, heading, text…; save keeps a choice in the settings (key, value);
         // icons (optional) — a glyph per section, shown in the colour of the name before its heading, as in HashPot;
-        // page — the program's page on the site (chagear.top/<page>/), the folder of chagear-site/public.
+        // page — the program's page on the site (chagear.top/<page>/), the folder of site/src.
         public AboutContent(ImageSource picture, string name, string highlightKey, string email, string page, string subtitle, string intro,
             string[] sections, Action<string, string> save, Action languageChanged, double textWidth, string[] icons = null,
             FrameworkElement updates = null)

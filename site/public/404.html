@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сторінку не знайдено · Chagear</title>
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark">
+<link rel="icon" type="image/png" href="/favicon.png">
+<style>
+  /* Served for any missing path, so every link here is absolute. Colours as on the main page. */
+  :root {
+    --bg: #0d1013;
+    --bg-glow: #12301f;
+    --text: #e8ecef;
+    --muted: #8b969f;
+    --accent: #3fbf7f;
+    --accent-2: #9aa7b1;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(1100px 600px at 50% -10%, var(--bg-glow), transparent 70%),
+      var(--bg);
+    color: var(--text);
+    font: 16px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+  }
+  main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 48px 16px;
+  }
+  .brand { margin: 0 0 40px; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+  .brand a { color: inherit; text-decoration: none; }
+  .brand .top { color: var(--accent); }
+  .brand .gear { color: var(--accent-2); }
+  .code {
+    margin: 0;
+    font: 700 clamp(88px, 22vw, 160px)/1 Consolas, "Cascadia Mono", ui-monospace, monospace;
+    color: var(--accent);
+    letter-spacing: -0.04em;
+  }
+  h1 { margin: 12px 0 6px; font-size: 26px; }
+  p.hint { margin: 0 0 28px; color: var(--muted); max-width: 440px; }
+  .home {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 22px;
+    border-radius: 10px;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: #06140c;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color .15s, border-color .15s;
+  }
+  .home:hover { background: #52d190; border-color: #52d190; }
+  .home:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+  .home svg { width: 18px; height: 18px; flex: none; }
+  footer { text-align: center; color: var(--muted); font-size: 14px; padding: 24px 16px 32px; }
+</style>
+</head>
+<body>
+<main>
+  <p class="brand"><a href="/"><span aria-hidden="true">⚙️ </span>cha<span class="gear">gear</span><span class="top">.top</span></a></p>
+  <p class="code" aria-hidden="true">404</p>
+  <h1>Сторінку не знайдено</h1>
+  <p class="hint">Можливо, посилання застаріло або в адресі помилка. Усі програми — на головній сторінці.</p>
+  <a class="home" href="/">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
+    На головну
+  </a>
+</main>
+<footer>© Chagear</footer>
+</body>
+</html>

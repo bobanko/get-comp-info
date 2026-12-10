@@ -138,9 +138,9 @@ GitHub Actions публикует его независимо от внутре�
 ## Страница скачивания
 
 Пользователям даётся ссылка https://chagear.top/suspector/ — публичная страница основного сайта
-(проект `chagear-site`, папка `public/suspector/`) с описанием программы и кнопкой «Завантажити SUSpector.exe».
+(папка `site/src/suspector/` этого репозитория) с описанием программы и кнопкой «Завантажити SUSpector.exe».
 Прямая ссылка на программу — https://chagear.top/download/SUSpector.exe (как у HashPot). Поддомен comp-info.chagear.top —
-только для веб-интерфейса Comp Info: Worker основного сайта (`chagear-site/worker.js`) передаёт `/download/SUSpector.exe`
+только для веб-интерфейса Comp Info: Worker основного сайта (`site/worker.js`) передаёт `/download/SUSpector.exe`
 и `/api/suspector/*` в Worker Comp Info через service binding. Кнопка «Обновление» SUSpector с версии после 2026.11.12.6
 спрашивает `https://chagear.top/api/suspector`; старые копии спрашивают comp-info.chagear.top, это тоже работает.
 Кнопка ведёт на `/api/suspector/download`: Worker распаковывает из текущего архива сам `SUSpector.exe`

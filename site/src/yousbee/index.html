@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="uk" data-accent="honey">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>youSBee</title>
+  <meta name="description" content="youSBee — серійні номери флешок і USB-дисків: підключили, скопіювали, вставили в заявку. Один файл, без встановлення.">
+  <link rel="icon" type="image/png" href="/img/yousbee.png">
+  <link rel="apple-touch-icon" href="/img/yousbee.png">
+  <link rel="stylesheet" href="/landing.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span aria-hidden="true">⚙️ </span>cha<span class="gear">gear</span><span class="top">.top</span></a>
+    <a class="back" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg><span>Усі програми</span></a>
+  </header>
+  <main>
+    <section class="hero">
+      <img src="/img/yousbee.png" alt="" width="200" height="200">
+      <div>
+        <h1>you<span class="accent">SBee</span></h1>
+        <p class="tagline">Серійні номери флешок і USB-дисків — підключили, скопіювали, вставили в заявку.</p>
+        <div class="download">
+          <a class="button" href="/download/youSBee.exe" download>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+            Завантажити youSBee.exe
+          </a>
+          <span class="meta">Версія <span class="mono">{{YOUSBEE_VERSION}}</span> · {{YOUSBEE_SIZE}} · Windows 10 і 11</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="card">
+        <h2><span class="icon" style="--icon: url('/img/icons/tag.png')" aria-hidden="true"></span>Що показує</h2>
+        <ul>
+          <li>номер диска і букву;</li>
+          <li>назву накопичувача;</li>
+          <li>обсяг;</li>
+          <li>серійний номер.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2><span class="icon" style="--icon: url('/img/icons/refresh.png')" aria-hidden="true"></span>Список оновлюється сам</h2>
+        <p>Підключили флешку — вона одразу з’явилася в списку, відключили — зникла. Нічого натискати не треба.</p>
+      </div>
+      <div class="card">
+        <h2><span class="icon" style="--icon: url('/img/icons/copy.png')" aria-hidden="true"></span>Копіювання</h2>
+        <p>Кнопка «Копіювати», подвійне клацання по рядку або Ctrl+C копіює серійний номер — його лишається вставити в заявку.</p>
+      </div>
+      <div class="card">
+        <h2><span class="icon" style="--icon: url('/img/icons/info.png')" aria-hidden="true"></span>Якщо номера немає</h2>
+        <p>Деякі накопичувачі не повідомляють Windows серійний номер — тоді в рядку так і написано.</p>
+      </div>
+      <div class="card">
+        <h2><span class="icon" style="--icon: url('/img/icons/lock.png')" aria-hidden="true"></span>Конфіденційність</h2>
+        <p>Програма нічого не надсилає і не змінює: вона лише читає відомості про диски з Windows.</p>
+      </div>
+      <div class="card">
+        <h2><span class="icon" style="--icon: url('/img/icons/usb.png')" aria-hidden="true"></span>Встановлення не потрібне</h2>
+        <p>Це один файл: він працює просто з флешки. Права адміністратора не потрібні.</p>
+      </div>
+      <div class="card wide">
+        <h2>Як користуватися</h2>
+        <ol class="steps">
+          <li>Завантажте <strong>youSBee.exe</strong> і запустіть його.</li>
+          <li>Підключіть флешку і скопіюйте її серійний номер.</li>
+          <li>Якщо Windows SmartScreen попередить про невідому програму, натисніть <strong>Докладніше</strong>, а потім кнопку запуску: програму не підписано сертифікатом.</li>
+        </ol>
+      </div>
+    </section>
+
+  </main>
+  <footer>© {{YEAR}} Chagear · youSBee</footer>
+</body>
+</html>

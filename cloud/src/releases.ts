@@ -361,7 +361,7 @@ export async function storeSuspectorRelease(db: D1Database, bytes: Uint8Array, t
 export const suspectorApi = new Hono<AppEnv>();
 
 // Users reach this API as chagear.top/api/suspector/* and chagear.top/download/SUSpector.exe:
-// the main site's Worker (chagear-site/worker.js) passes them here through a service binding.
+// the main site's Worker (site/worker.js) passes them here through a service binding.
 
 suspectorApi.get('/latest', async (c) => {
   const release = await getCurrentSuspectorRelease(c.env.DB);

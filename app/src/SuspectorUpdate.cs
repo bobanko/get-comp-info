@@ -11,7 +11,7 @@ namespace CompInfo
     // Public updater for the standalone application. It accepts only SUSpector.exe packages.
     public static class SuspectorUpdate
     {
-        // The main site passes /api/suspector/* to the Comp Info cloud (chagear-site/worker.js);
+        // The main site passes /api/suspector/* to the Comp Info cloud (site/worker.js);
         // versions before 2026.11.13 ask comp-info.chagear.top directly, which keeps working.
         public const string ApiUrl = "https://chagear.top/api/suspector";
         public const string ExeName = "SUSpector.exe";

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="uk" data-accent="violet">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FlashStashBee</title>
+  <meta name="description" content="FlashStashBee — утиліта в треї: вставили флешку, і її вміст копіюється в папку на диску. Інкрементально, без встановлення й без мережі.">
+  <link rel="icon" type="image/png" href="/img/flashstashbee.png">
+  <link rel="apple-touch-icon" href="/img/flashstashbee.png">
+  <link rel="stylesheet" href="/landing.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span aria-hidden="true">⚙️ </span>cha<span class="gear">gear</span><span class="top">.top</span></a>
+    <a class="back" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg><span>Усі програми</span></a>
+  </header>
+  <main>
+    <section class="hero">
+      <img src="/img/flashstashbee.png" alt="" width="200" height="200">
+      <div>
+        <h1>Flash<span class="accent">StashBee</span></h1>
+        <p class="tagline">Утиліта в треї: вставили флешку — її вміст копіюється в папку на диску. Нічого натискати не треба.</p>
+        <div class="download">
+          <a class="button" href="/download/FlashStashBee.exe" download>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+            Завантажити FlashStashBee.exe
+          </a>
+          <span class="meta">Версія <span class="mono">{{FLASHSTASHBEE_VERSION}}</span> · {{FLASHSTASHBEE_SIZE}} · Windows 10 і 11 · без встановлення</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="card">
+        <h2><span class="icon" style="--icon: url('/img/icons/usb.png')" aria-hidden="true"></span>Копіює сама</h2>
+        <p>Працює у фоні, значок у треї. Щойно в комп’ютер вставляють флешку — її вміст копіюється в папку на диску. Зовнішні HDD/SSD і диски, що стояли при запуску, не чіпаються.</p>
+      </div>
+      <div class="card">
+        <h2><span class="icon" style="--icon: url('/img/icons/refresh.png')" aria-hidden="true"></span>Одна папка на флешку</h2>
+        <p>Кожна флешка — своя папка за серійним номером. Повторна вставка не створює новий бекап: копіюються лише нові та змінені файли, а що додалося — дописується в журнал усередині папки.</p>
+      </div>
+      <div class="card">
+        <h2><span class="icon" style="--icon: url('/img/icons/info.png')" aria-hidden="true"></span>Значок у треї</h2>
+        <p>Фіолетовий контур флешки, а в кутку — стан: очікування, копіювання, пауза, помилка, лічильник оброблених флешок. Підказка показує, що саме копіюється, і відсоток. Жодних спливних вікон.</p>
+      </div>
+      <div class="card">
+        <h2><span class="icon" style="--icon: url('/img/icons/shield.png')" aria-hidden="true"></span>Що копіювати</h2>
+        <p>Ліміти на розмір флешки й окремого файлу, фільтр за типами файлів (лише ці — або всі, крім цих) і чорний список флешок за серійним номером. Замість великих файлів за бажанням лишається пустушка з їхнім іменем і розміром.</p>
+      </div>
+      <div class="card">
+        <h2><span class="icon" style="--icon: url('/img/icons/export.png')" aria-hidden="true"></span>ZIP одним файлом</h2>
+        <p>За бажанням кожна флешка — один <span class="mono">.zip</span> без стиснення: сенс у єдиному файлі бекапа, а не в економії місця. У цьому режимі кожна вставка — повний знімок.</p>
+      </div>
+      <div class="card">
+        <h2><span class="icon" style="--icon: url('/img/icons/lock.png')" aria-hidden="true"></span>Конфіденційність</h2>
+        <p>Усе робиться на цьому комп’ютері: програма нічого не надсилає, інтернет і права адміністратора не потрібні. Налаштування лежать поруч із програмою або в профілі користувача.</p>
+      </div>
+      <div class="card wide">
+        <h2>Як користуватися</h2>
+        <ol class="steps">
+          <li>Запустіть <strong>FlashStashBee.exe</strong> — у меню значка в треї відкрийте <strong>Налаштування</strong> і вкажіть папку, куди копіювати.</li>
+          <li>Лишіть програму працювати. Вставлена флешка копіюється сама; значок показує стан, а підказка — відсоток.</li>
+          <li>За потреби ввімкніть автозапуск при вході у Windows; подвійне клацання по значку закриває програму.</li>
+        </ol>
+      </div>
+    </section>
+
+  </main>
+  <footer>© {{YEAR}} Chagear · FlashStashBee</footer>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="uk" data-accent="green">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HashPot</title>
+  <meta name="description" content="HashPot — розмір і контрольна сума файлу для супровідного листа, так само, як у Exl_win.exe. Один файл, без встановлення.">
+  <link rel="icon" type="image/png" href="/img/hashpot.png">
+  <link rel="apple-touch-icon" href="/img/hashpot.png">
+  <link rel="stylesheet" href="/landing.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span aria-hidden="true">⚙️ </span>cha<span class="gear">gear</span><span class="top">.top</span></a>
+    <a class="back" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg><span>Усі програми</span></a>
+  </header>
+  <main>
+    <section class="hero">
+      <img src="/img/hashpot.png" alt="" width="200" height="200">
+      <div>
+        <h1>Hash<span class="accent">Pot</span></h1>
+        <p class="tagline">Розмір і контрольна сума файлу для супровідного листа — так само, як рахує Exl_win.exe.</p>
+        <div class="download">
+          <a class="button" href="/download/HashPot.exe" download>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+            Завантажити HashPot.exe
+          </a>
+          <span class="meta">Версія <span class="mono">{{HASHPOT_VERSION}}</span> · {{HASHPOT_SIZE}} · Windows 10 і 11</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="card">
+        <h2><span class="icon" style="--icon: url('/img/icons/copy.png')" aria-hidden="true"></span>Що показує</h2>
+        <ul>
+          <li>готовий рядок для супровідного листа;</li>
+          <li>назву файлу;</li>
+          <li>розмір;</li>
+          <li>контрольну суму (хеш).</li>
+        </ul>
+        <span class="sample">архів.zip (41,7 КБ), &lt;контрольна сума&gt;</span>
+      </div>
+      <div class="card">
+        <h2><span class="icon" style="--icon: url('/img/icons/check.png')" aria-hidden="true"></span>Перевірка архіву</h2>
+        <p>Для ZIP-архіву HashPot дивиться, чим його запаковано. Якщо не 7-Zip чи PeaZip, програма попередить, що архів краще перепакувати 7-Zip.</p>
+      </div>
+      <div class="card">
+        <h2><span class="icon" style="--icon: url('/img/icons/lock.png')" aria-hidden="true"></span>Конфіденційність</h2>
+        <p>Файл обробляється лише на цьому комп’ютері. Програма нічого не надсилає і не потребує інтернету.</p>
+      </div>
+      <div class="card">
+        <h2><span class="icon" style="--icon: url('/img/icons/usb.png')" aria-hidden="true"></span>Встановлення не потрібне</h2>
+        <p>Це один файл: він працює просто з флешки. Потрібна лише Windows 10 або 11 — .NET Framework 4.8 уже є в системі.</p>
+      </div>
+      <div class="card wide">
+        <h2>Як користуватися</h2>
+        <ol class="steps">
+          <li>Завантажте <strong>HashPot.exe</strong> і запустіть його.</li>
+          <li>Перетягніть готовий архів у вікно програми або просто на <strong>HashPot.exe</strong>.</li>
+          <li>Клацніть потрібне поле — значення скопіюється, лишається вставити його в супровідний лист.</li>
+          <li>Якщо Windows SmartScreen попередить про невідому програму, натисніть <strong>Докладніше</strong>, а потім кнопку запуску: програму не підписано сертифікатом.</li>
+        </ol>
+      </div>
+    </section>
+
+  </main>
+  <footer>© {{YEAR}} Chagear · HashPot</footer>
+</body>
+</html>
