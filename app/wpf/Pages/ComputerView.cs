@@ -42,8 +42,9 @@ namespace CompInfo.Wpf
             syncInfo = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap }, profilesNote = new TextBlock { TextWrapping = TextWrapping.Wrap };
         readonly TextBox host = new TextBox { Width = 70, FontSize = 15, TextAlignment = TextAlignment.Center, MaxLength = 3, Margin = new Thickness(0, 0, 8, 0) };
         readonly Button nextFree = new Button { Margin = new Thickness(0, 0, 10, 0) }, syncNow = new Button { Margin = new Thickness(0, 0, 10, 0) };
-        // Leaving: adapters with a static address go back to DHCP.
+        // Leaving: adapters with a static address go back to DHCP. Joining the closed network: always.
         readonly CheckBox dhcpOnLeave = new CheckBox { IsChecked = true };
+        readonly TextBlock dhcpOnJoin = new TextBlock { TextWrapping = TextWrapping.Wrap };
         // The accounts: buttons with their names that open the dialog of Windows for the password (CredentialPrompt).
         readonly AccountChoice localAccount = new AccountChoice(L.T("Локальный администратор"),
             L.T("Локальный администратор этого компьютера: после вывода из домена войти можно будет только под ним."));
@@ -90,8 +91,9 @@ namespace CompInfo.Wpf
                 r.Checked += delegate { UpdatePreview(); };
                 networkRow.Children.Add(r);
             }
-            mainDomain.Content = policy.DomainName + L.T(" — сеть корпусов, адрес из базы");
-            closedDomain.Content = policy.ClosedDomainName + L.T(" — закрытая сеть, адрес по DHCP, настройки сети не меняются");
+            // long labels wrap in a narrow window
+            mainDomain.Content = Wrapped(policy.DomainName + L.T(" — сеть корпусов, адрес из базы"));
+            closedDomain.Content = Wrapped(policy.ClosedDomainName + L.T(" — закрытая сеть, адрес по DHCP"));
             string domainGroup = Guid.NewGuid().ToString("N");
             foreach (RadioButton r in new[] { mainDomain, closedDomain })
             {
@@ -146,6 +148,7 @@ namespace CompInfo.Wpf
             form.Add(L.T("IP-адрес"), ipRow);
             form.Add(L.T("Локальный администратор"), localAccount);
             form.Add(L.T("Сеть"), dhcpOnLeave);
+            form.Add(L.T("Сеть"), dhcpOnJoin);
             form.Add(L.T("Доменная учётная запись"), domainAccount);
             editor.Children.Add(form);
 
@@ -370,6 +373,7 @@ namespace CompInfo.Wpf
             form.Show(ipRow, lan && !keepNetwork);
             form.Show(localAccount, leave);
             form.Show(dhcpOnLeave, leave && staticAdapters.Count > 0);
+            form.Show(dhcpOnJoin, Closed);
             bool needsDomain = join || (operation == "Rename" && current != null && current.PartOfDomain);
             form.Show(domainAccount, needsDomain);
             UpdatePreview();
@@ -379,13 +383,19 @@ namespace CompInfo.Wpf
 
         async Task LoadLeaveData()
         {
-            List<LanSetup.State> states = null;
+            string names = await LoadStaticAdapters();
             string admin = "";
-            try
-            {
-                staticAdapters = await Task.Run(() => LanSetup.StaticAdapters(out states));
-                admin = await Task.Run(() => ComputerChange.DefaultLocalAdministrator());
-            }
+            try { admin = await Task.Run(() => ComputerChange.DefaultLocalAdministrator()); } catch (Exception) { }
+            dhcpOnLeave.Content = Wrapped(L.T("Переключить на DHCP: ") + names);
+            if (localAccount.User.Length == 0) localAccount.Set(admin, null);
+            UpdateRows();
+        }
+
+        // Adapters with a static address or hand-set DNS and their addresses; returns «Ethernet (10.1.2.3), …».
+        async Task<string> LoadStaticAdapters()
+        {
+            List<LanSetup.State> states = null;
+            try { staticAdapters = await Task.Run(() => LanSetup.StaticAdapters(out states)); }
             catch (Exception e) { staticAdapters = new List<Adapter>(); status.Show(Severity.Warning, Glyph.Warning, L.T("Не удалось прочитать сетевые адаптеры: ") + e.Message); }
             var names = new List<string>();
             staticIps.Clear();
@@ -395,15 +405,18 @@ namespace CompInfo.Wpf
                 names.Add(staticAdapters[i].Name + (hasStatic ? " (" + states[i].Ip + ")" : ""));
                 if (hasStatic) staticIps.Add(states[i].Ip);
             }
-            dhcpOnLeave.Content = L.T("Переключить на DHCP: ") + string.Join(", ", names);
-            if (localAccount.User.Length == 0) localAccount.Set(admin, null);
-            UpdateRows();
+            return string.Join(", ", names);
         }
+
+        static TextBlock Wrapped(string text) { return new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }; }
 
         // ---------- joining: database, adapter, office, address ----------
 
         async Task LoadJoinData()
         {
+            // the closed network: these go to DHCP before the join
+            string names = await LoadStaticAdapters();
+            dhcpOnJoin.Text = names.Length > 0 ? L.T("будет переключена на DHCP: ") + names : L.T("уже получает адрес по DHCP");
             profiles = NetworkProfiles.Read(AppPaths.File("network-profiles.json"));
             ShowSyncInfo();
             string dataPath = AppPaths.Data;
@@ -731,7 +744,7 @@ namespace CompInfo.Wpf
                 DomainUser = domainAccount.User, DomainPassword = domainAccount.Password ?? "",
                 Network = NetworkPlan(),
             };
-            if (operation == "Leave" && dhcpOnLeave.IsChecked == true) r.DhcpAdapters = new List<Adapter>(staticAdapters);
+            if ((operation == "Leave" && dhcpOnLeave.IsChecked == true) || Closed) r.DhcpAdapters = new List<Adapter>(staticAdapters);
             string targetDomain = operation == "Join" ? JoinDomain : operation == "Leave" ? policy.WorkgroupName : s.Domain;
             if (!confirmed)
             {
@@ -744,7 +757,7 @@ namespace CompInfo.Wpf
                         (r.Network.Dns.Count > 0 ? ", DNS " + string.Join(", ", r.Network.Dns) : "") +
                         (addressOwner != null ? L.T("\nВнимание: в базе этот адрес у ") + addressOwner + "." : "");
                 }
-                else if (Closed) question += L.T("\nСеть: не меняется, адрес выдаёт DHCP закрытой сети");
+                else if (Closed && r.DhcpAdapters.Count == 0) question += L.T("\nСеть: уже по DHCP, адрес выдаёт DHCP закрытой сети");
                 if (r.DhcpAdapters.Count > 0)
                 {
                     var names = new List<string>();

@@ -488,7 +488,8 @@ namespace CompInfo
             public string DomainUser, DomainPassword;
             public string LocalUser, LocalPassword;
             public NetworkPlan Network;   // Join: static address to set first, or null to keep the network as it is
-            public List<Adapter> DhcpAdapters = new List<Adapter>();   // Leave: adapters to switch to DHCP
+            // Adapters to switch to DHCP: after leaving, or before joining the closed network (whose DHCP gives the address)
+            public List<Adapter> DhcpAdapters = new List<Adapter>();
             public Action<string> Progress = delegate { };
             public readonly List<string> Warnings = new List<string>();
         }
@@ -540,11 +541,14 @@ namespace CompInfo
             // Leaving needs no domain account: the computer leaves locally, its object in Active Directory stays as it is.
             bool needsDomain = r.Operation == "Join" || (r.Operation == "Rename" && state.PartOfDomain);
             if (needsDomain && string.IsNullOrEmpty(r.DomainUser)) throw new InvalidOperationException(L.T("Нужны доменные учётные данные."));
+            bool closedJoin = joinDomain != null && p.IsClosed(joinDomain);
             if (r.Operation == "Join" && r.Network != null) SetDomainNetwork(r.Network, r.Progress);
+            if (closedJoin) SwitchToDhcpBeforeJoin(r);
             if (needsDomain)
             {
                 r.Progress(L.T("Проверка домена…"));
-                TestDomainAfterNetworkChange(joinDomain ?? state.Domain, r.Network != null);
+                // a lease from DHCP takes longer than a static address
+                TestDomainAfterNetworkChange(joinDomain ?? state.Domain, r.Network != null ? 4 : closedJoin && r.DhcpAdapters.Count > 0 ? 10 : 1);
             }
             string targetName = r.Operation == "Leave" ? (leaveRename ? r.Name : state.Name) : r.Name;
             string targetDomain = r.Operation == "Join" ? joinDomain : r.Operation == "Leave" ? p.WorkgroupName : state.Domain;
@@ -596,16 +600,27 @@ namespace CompInfo
         }
 
         // Right after an address change DNS and the domain controller may need a few seconds.
-        static void TestDomainAfterNetworkChange(string domain, bool networkChanged)
+        static void TestDomainAfterNetworkChange(string domain, int attempts)
         {
             for (int attempt = 1; ; attempt++)
             {
                 try { TestDomain(domain); return; }
                 catch (Exception)
                 {
-                    if (!networkChanged || attempt >= 4) throw;
+                    if (attempt >= attempts) throw;
                     System.Threading.Thread.Sleep(3000);
                 }
+            }
+        }
+
+        // Before joining the closed network: its DHCP gives the address and DNS, so a static address or hand-set DNS
+        // would keep the computer out of it. The computer has not joined yet, so a failure stops here.
+        static void SwitchToDhcpBeforeJoin(Request r)
+        {
+            foreach (Adapter a in r.DhcpAdapters)
+            {
+                r.Progress(L.T("Автоматическая настройка сети (DHCP): ") + a.Name + "…");
+                PowerShell.Run(LanSetup.Script(a.Index, true, null, 0, null, null), null, false);
             }
         }
 

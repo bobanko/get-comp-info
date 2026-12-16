@@ -512,7 +512,12 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="CheckBox">
-                        <StackPanel Orientation="Horizontal" Background="Transparent">
+                        <!-- a Grid, not a horizontal StackPanel: a long label (a wrapping TextBlock) gets the width left and wraps -->
+                        <Grid Background="Transparent">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
                             <Grid Width="20" Height="20" VerticalAlignment="Center">
                                 <Border x:Name="Box" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource FieldBottom}"
                                         Background="{DynamicResource FieldBack}" />
@@ -520,8 +525,8 @@
                                            Foreground="{DynamicResource OnAccent}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
                             </Grid>
-                            <ContentPresenter x:Name="Content" Margin="8,0,0,0" VerticalAlignment="Center" />
-                        </StackPanel>
+                            <ContentPresenter x:Name="Content" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="Content" Value="{x:Null}">
                                 <Setter TargetName="Content" Property="Margin" Value="0" />
@@ -627,13 +632,18 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <StackPanel Orientation="Horizontal" Background="Transparent">
+                        <!-- a Grid, not a horizontal StackPanel: a long label (a wrapping TextBlock) gets the width left and wraps -->
+                        <Grid Background="Transparent">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
                             <Grid Width="20" Height="20" VerticalAlignment="Center">
                                 <Ellipse x:Name="Ring" StrokeThickness="1" Stroke="{DynamicResource FieldBottom}" Fill="{DynamicResource FieldBack}" />
                                 <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{DynamicResource OnAccent}" Visibility="Collapsed" />
                             </Grid>
-                            <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center" />
-                        </StackPanel>
+                            <ContentPresenter Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Ring" Property="Fill" Value="{DynamicResource FieldHover}" />

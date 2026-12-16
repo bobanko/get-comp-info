@@ -33,7 +33,7 @@ namespace CompInfo.Wpf
             L.ApplyChoice();
             ToolboxWindow.ColorBlind = (StandaloneStart.Option(args, "--colorblind", 1) ?? preferences("colorblind", "off")) == "on";
 
-            if (shot != null) { CollectView.AutoSave = false; Screenshot(shot, StandaloneStart.Option(args, "--screenshot", 2), StandaloneStart.Option(args, "--screenshot", 3)); return; }
+            if (shot != null) { CollectView.AutoSave = false; Screenshot(shot, StandaloneStart.Option(args, "--screenshot", 2), StandaloneStart.Option(args, "--screenshot", 3), StandaloneStart.Option(args, "--width", 1)); return; }
 
             // Started with administrator rights to finish a change filled in the copy without them.
             string handoffPipe = StandaloneStart.Option(args, "--handoff", 1);
@@ -63,12 +63,15 @@ namespace CompInfo.Wpf
         }
 
         // Development aid, as comp-info.exe --screenshot: a section off the screen, saved as PNG after a pause.
-        void Screenshot(string page, string file, string delay)
+        // --width N: the layout of a narrow (or wide) window
+        void Screenshot(string page, string file, string delay, string width)
         {
             int wait;
             if (file == null) { Shutdown(2); return; }
             if (!int.TryParse(delay, out wait)) wait = 2000;
             var w = new ToolboxWindow(page) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = -20000, ShowInTaskbar = false, ShowActivated = false };
+            double wide;
+            if (double.TryParse(width, out wide)) { w.MinWidth = 0; w.Width = wide; }
             Current.MainWindow = w;
             w.Show();
             var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Math.Max(100, wait)) };
