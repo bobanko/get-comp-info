@@ -109,7 +109,8 @@ namespace CompInfo.Wpf
 
     // An account of a form: a button with its name that opens the dialog of Windows, and «забыть» after it.
     // The password lives only in memory until the change is made.
-    public class AccountChoice : System.Windows.Controls.StackPanel
+    // A WrapPanel: in a narrow window «забыть» goes under the button.
+    public class AccountChoice : System.Windows.Controls.WrapPanel
     {
         readonly System.Windows.Controls.Button pick = new System.Windows.Controls.Button { MinWidth = 260 };
         readonly System.Windows.Controls.Button forget = new System.Windows.Controls.Button { Margin = new Thickness(8, 0, 0, 0) };

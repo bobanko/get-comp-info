@@ -9,6 +9,21 @@ namespace CompInfo.Wpf
     public class FormGrid : Grid
     {
         readonly Dictionary<UIElement, TextBlock> labels = new Dictionary<UIElement, TextBlock>();
+        readonly Dictionary<UIElement, UIElement> boxes = new Dictionary<UIElement, UIElement>();
+
+        // A field as wide as maxWidth that narrows with the window. A fixed Width would be cut off in a narrow window,
+        // and Stretch with MaxWidth would centre it: a column with MaxWidth keeps it on the left.
+        public void Add(string label, FrameworkElement field, double maxWidth)
+        {
+            var box = new Grid();
+            box.ColumnDefinitions.Add(new ColumnDefinition { MaxWidth = maxWidth });
+            field.HorizontalAlignment = HorizontalAlignment.Stretch;
+            box.Children.Add(field);
+            Add(label, box);
+            box.HorizontalAlignment = HorizontalAlignment.Stretch;
+            boxes[field] = box;
+            labels[box].MouseLeftButtonDown += delegate { field.Focus(); };
+        }
 
         public FormGrid()
         {
@@ -36,6 +51,8 @@ namespace CompInfo.Wpf
 
         public void Show(UIElement field, bool visible)
         {
+            UIElement box;
+            if (boxes.TryGetValue(field, out box)) field = box;
             Visibility v = visible ? Visibility.Visible : Visibility.Collapsed;
             field.Visibility = v;
             TextBlock l;

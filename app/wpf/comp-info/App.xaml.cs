@@ -33,7 +33,7 @@ namespace CompInfo.Wpf
             L.ApplyChoice();
             ToolboxWindow.ColorBlind = (StandaloneStart.Option(args, "--colorblind", 1) ?? preferences("colorblind", "off")) == "on";
 
-            if (shot != null) { CollectView.AutoSave = false; Screenshot(shot, StandaloneStart.Option(args, "--screenshot", 2), StandaloneStart.Option(args, "--screenshot", 3), StandaloneStart.Option(args, "--width", 1)); return; }
+            if (shot != null) { CollectView.AutoSave = false; Screenshot(shot, StandaloneStart.Option(args, "--screenshot", 2), StandaloneStart.Option(args, "--screenshot", 3), StandaloneStart.Option(args, "--width", 1), StandaloneStart.Option(args, "--height", 1)); return; }
 
             // Started with administrator rights to finish a change filled in the copy without them.
             string handoffPipe = StandaloneStart.Option(args, "--handoff", 1);
@@ -63,8 +63,8 @@ namespace CompInfo.Wpf
         }
 
         // Development aid, as comp-info.exe --screenshot: a section off the screen, saved as PNG after a pause.
-        // --width N: the layout of a narrow (or wide) window
-        void Screenshot(string page, string file, string delay, string width)
+        // --width N, --height N: the layout of a narrow (or wide, or tall) window
+        void Screenshot(string page, string file, string delay, string width, string height)
         {
             int wait;
             if (file == null) { Shutdown(2); return; }
@@ -72,6 +72,8 @@ namespace CompInfo.Wpf
             var w = new ToolboxWindow(page) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = -20000, ShowInTaskbar = false, ShowActivated = false };
             double wide;
             if (double.TryParse(width, out wide)) { w.MinWidth = 0; w.Width = wide; }
+            double tall;
+            if (double.TryParse(height, out tall)) { w.MinHeight = 0; w.Height = tall; }
             Current.MainWindow = w;
             w.Show();
             var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Math.Max(100, wait)) };

@@ -205,6 +205,23 @@ namespace CompInfo
             return book;
         }
 
+        // Addresses of the other computers of the database and the reserved ones of the network settings: the address of
+        // this computer's own record is not someone else's. Runs on a worker thread (reads every record).
+        public static AddressBook ForThisComputer(string dataPath, NetworkProfiles profiles)
+        {
+            string own = null;
+            try
+            {
+                Dictionary<string, object> product = Wmi.First(Wmi.Cimv2, "SELECT UUID FROM Win32_ComputerSystemProduct");
+                Dictionary<string, object> bios = Wmi.First(Wmi.Cimv2, "SELECT SerialNumber FROM Win32_BIOS");
+                own = Identity.Find(Wmi.Str(product, "UUID"), (Wmi.Str(bios, "SerialNumber") ?? "").Trim(), Identity.WindowsInstallationId(), dataPath).Path;
+            }
+            catch (Exception) { }
+            AddressBook book = Read(dataPath, own);
+            if (profiles != null) book.AddReserved(profiles);
+            return book;
+        }
+
         public void Add(string addresses, string name)
         {
             foreach (string a in (addresses ?? "").Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries))

@@ -36,8 +36,9 @@ namespace CompInfo.Wpf
         readonly TextBox designation = new TextBox { Width = 170, MaxLength = 64 };
         readonly TextBlock preview = new TextBlock { TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold };
         // Joining: the address in the domain network.
-        readonly ComboBox lanAdapter = new ComboBox { Width = 380 }, office = new ComboBox { Width = 380 }, segment = new ComboBox { Width = 100 };
-        readonly StackPanel ipRow = new StackPanel { Orientation = Orientation.Horizontal }, syncRow = new StackPanel { Orientation = Orientation.Horizontal };
+        // adapter and building narrow with the window (FormGrid.Add with a width); the address and the database rows wrap
+        readonly ComboBox lanAdapter = new ComboBox(), office = new ComboBox(), segment = new ComboBox { Width = 100 };
+        readonly WrapPanel ipRow = new WrapPanel(), syncRow = new WrapPanel();
         readonly TextBlock ipStart = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontSize = 15 }, ipNote = new TextBlock { VerticalAlignment = VerticalAlignment.Center },
             syncInfo = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap }, profilesNote = new TextBlock { TextWrapping = TextWrapping.Wrap };
         readonly TextBox host = new TextBox { Width = 70, FontSize = 15, TextAlignment = TextAlignment.Center, MaxLength = 3, Margin = new Thickness(0, 0, 8, 0) };
@@ -142,8 +143,8 @@ namespace CompInfo.Wpf
             form.Add(L.T("Полное имя"), preview);
             form.Add(L.T("База"), syncRow);
             form.Add(L.T("Сеть"), profilesNote);
-            form.Add(L.T("Адаптер"), lanAdapter);
-            form.Add(L.T("Корпус"), office);
+            form.Add(L.T("Адаптер"), lanAdapter, 380);
+            form.Add(L.T("Корпус"), office, 380);
             form.Add(L.T("Сегмент"), segment);
             form.Add(L.T("IP-адрес"), ipRow);
             form.Add(L.T("Локальный администратор"), localAccount);
@@ -422,8 +423,8 @@ namespace CompInfo.Wpf
             string dataPath = AppPaths.Data;
             try
             {
-                book = await Task.Run(() => AddressBook.Read(dataPath, OwnRecord(dataPath)));
-                book.AddReserved(profiles);
+                NetworkProfiles known = profiles;
+                book = await Task.Run(() => AddressBook.ForThisComputer(dataPath, known));
                 wired = await Task.Run(() =>
                 {
                     List<Adapter> list = LanSetup.WiredAdapters();
@@ -454,18 +455,6 @@ namespace CompInfo.Wpf
             filling = false;
             if (wired.Count == 0 && !profiles.Missing && !Closed) status.Show(Severity.Error, Glyph.Warning, L.T("Проводные сетевые адаптеры не найдены."));
             AdapterChanged();
-        }
-
-        // This computer's record in the database: its own address is not someone else's.
-        static string OwnRecord(string dataPath)
-        {
-            try
-            {
-                Dictionary<string, object> product = Wmi.First(Wmi.Cimv2, "SELECT UUID FROM Win32_ComputerSystemProduct");
-                Dictionary<string, object> bios = Wmi.First(Wmi.Cimv2, "SELECT SerialNumber FROM Win32_BIOS");
-                return Identity.Find(Wmi.Str(product, "UUID"), (Wmi.Str(bios, "SerialNumber") ?? "").Trim(), Identity.WindowsInstallationId(), dataPath).Path;
-            }
-            catch (Exception) { return null; }
         }
 
         void ShowSyncInfo()

@@ -15,10 +15,15 @@ namespace CompInfo.Wpf
     public class LanView : ScrollViewer, ISection
     {
         readonly StatusLine profilesNote = new StatusLine { Margin = new Thickness(0, 0, 0, 10) };
-        readonly ComboBox adapter = new ComboBox { Width = 560, MaxDropDownHeight = 320 };
+        readonly ComboBox adapter = new ComboBox { MaxDropDownHeight = 320 };
         readonly TextBox first = Octet(), second = Octet(), third = Octet();
         readonly TextBox host = new TextBox { Width = 76, FontSize = 20, TextAlignment = TextAlignment.Center, MaxLength = 3 };
         readonly TextBlock range = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+        // The next computer number of the building that no record of the database has, as on the «Домен» page.
+        readonly Button nextFree = new Button { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+        readonly TextBlock freeNote = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+        AddressBook book = new AddressBook();
+        bool bookLoaded, bookOld;
         readonly StackPanel segmentList = new StackPanel { Margin = new Thickness(0, 8, 16, 0) }, officeList = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
         readonly List<RadioButton> segmentButtons = new List<RadioButton>(), officeButtons = new List<RadioButton>();
         readonly Grid compare = new Grid();
@@ -42,19 +47,23 @@ namespace CompInfo.Wpf
             page.Children.Add(profilesNote);
 
             // Adapter first: everything below applies to it.
-            var adapterRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 16) };
+            // a Grid: the list is 560 wide and narrows with the window
+            var adapterRow = new Grid { Margin = new Thickness(0, 0, 0, 16) };
+            adapterRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            adapterRow.ColumnDefinitions.Add(new ColumnDefinition { MaxWidth = 560 });
             var adapterLabel = new TextBlock { Text = L.T("Адаптер"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
             adapterLabel.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
             adapterLabel.MouseLeftButtonDown += delegate { adapter.Focus(); };
             System.Windows.Automation.AutomationProperties.SetName(adapter, L.T("Адаптер"));
             adapter.SelectionChanged += delegate { if (!filling) { UpdateSummary(); ReadCurrent(); } };
-            adapterRow.Children.Add(adapterLabel);
-            adapterRow.Children.Add(adapter);
+            Place(adapterRow, adapterLabel, 0, 0);
+            Place(adapterRow, adapter, 0, 1);
             page.Children.Add(adapterRow);
 
             // Octets in a row with dots between them, names above, choices below.
             var ip = new Grid();
-            for (int c = 0; c < 8; c++) ip.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, SharedSizeGroup = c < 4 ? "lan" + c : null });
+            // the last column takes the rest of the width: range, «next free» and the note wrap in a narrow window
+            for (int c = 0; c < 8; c++) ip.ColumnDefinitions.Add(new ColumnDefinition { Width = c < 7 ? GridLength.Auto : new GridLength(1, GridUnitType.Star), SharedSizeGroup = c < 4 ? "lan" + c : null });
             ip.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             ip.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             string[] heads = { L.T("Сеть"), "", L.T("Сегмент"), "", L.T("Корпус"), "", L.T("Компьютер") };
@@ -87,7 +96,14 @@ namespace CompInfo.Wpf
             Place(ip, Dot(), 1, 5);
             Place(ip, host, 1, 6);
             range.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
-            Place(ip, range, 1, 7);
+            Glyph.Label(nextFree, Glyph.Forward, L.T("Следующий свободный"));
+            nextFree.ToolTip = L.T("Следующий адрес корпуса, которого нет ни в одной записи базы. Синхронизируйте базу, пока есть интернет, чтобы видеть адреса, выданные коллегами.");
+            nextFree.Click += delegate { PickFree(); };
+            var hostSide = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
+            hostSide.Children.Add(range);
+            hostSide.Children.Add(nextFree);
+            hostSide.Children.Add(freeNote);
+            Place(ip, hostSide, 1, 7);
             // The choices under the address: the segments under the segment, the buildings from the building on.
             // A grid of their own, sharing only the widths of the first columns: the long building names must not
             // widen the columns of the address.
@@ -205,7 +221,52 @@ namespace CompInfo.Wpf
             else profilesNote.Clear();
             OfficeChanged();
             LoadAdapters();
+            LoadBook();
             if (Office != null) host.Focus(); else adapter.Focus();
+        }
+
+        // The addresses of the other computers of the local database: which numbers are free.
+        async void LoadBook()
+        {
+            bookLoaded = false;
+            NetworkProfiles known = profiles;
+            string dataPath = AppPaths.Data;
+            try { book = await Task.Run(() => AddressBook.ForThisComputer(dataPath, known)); bookLoaded = true; }
+            catch (Exception) { book = new AddressBook(); }
+            string last = null;
+            try { last = CloudState.ForDisplay(AppPaths.Root).LastSyncAt; } catch (Exception) { }
+            DateTime when;
+            bookOld = !DateTime.TryParse(last ?? "", out when) || (DateTime.Now - when).TotalHours > 12;
+            UpdateSummary();
+        }
+
+        // The next number after the one in the field that nobody in the database has; round the range.
+        void PickFree()
+        {
+            NetworkProfiles.Location l = Office;
+            if (l == null || !Segment.HasValue) return;
+            int now;
+            if (!int.TryParse(host.Text, out now)) now = -1;
+            int free = book.FirstFree(profiles, l, Segment.Value, now, null);
+            if (free < 0) { freeNote.Text = L.T("свободных нет"); freeNote.SetResourceReference(TextBlock.ForegroundProperty, "Bad"); return; }
+            host.Text = free.ToString();
+            host.CaretIndex = host.Text.Length;
+        }
+
+        // Next to the number: is the address free by the database.
+        void ShowFree(NetworkProfiles.Location l, bool hostValid)
+        {
+            bool shown = l != null && Segment.HasValue && !profiles.Missing;
+            nextFree.Visibility = freeNote.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+            nextFree.IsEnabled = shown && bookLoaded && !running;
+            freeNote.Text = "";
+            if (!shown || !bookLoaded || !hostValid) return;
+            string ip = profiles.Address(l, Segment.Value, int.Parse(host.Text));
+            string owner = book.Owner(ip);
+            LanSetup.State s = currentState;
+            bool good = owner == null;
+            freeNote.Text = owner != null ? L.T("занят: ") + owner : s != null && !s.Dhcp && s.Ip == ip ? L.T("текущий адрес ПК") : L.T("свободен по базе");
+            freeNote.SetResourceReference(TextBlock.ForegroundProperty, good ? "Good" : "Bad");
         }
 
         Adapter SelectedAdapter { get { var c = adapter.SelectedItem as Choice; return c == null ? null : (Adapter)c.Value; } }
@@ -342,6 +403,7 @@ namespace CompInfo.Wpf
             bool hostValid = l != null && int.TryParse(host.Text, out last) && last >= l.FirstHostOctet && last <= l.LastHostOctet;
             host.SetResourceReference(BackgroundProperty, l == null ? "HeaderBack" : hostValid ? "GoodBack" : "BadBack");
             host.SetResourceReference(ForegroundProperty, l == null ? "Muted" : hostValid ? "Good" : "Bad");
+            ShowFree(l, hostValid);
             string ip, gateway, error;
             bool ok = Plan(out ip, out gateway, out error);
             apply.IsEnabled = ok && !running;
@@ -351,6 +413,8 @@ namespace CompInfo.Wpf
             else if (l == null) notes.Add(L.T("Статические IPv4-адреса, шлюз и вручную заданные DNS будут сброшены."));
             if (ok && currentState != null && !changes) notes.Add(L.T("Адаптер уже настроен так: применять нечего."));
             if (currentNote.Length > 0) notes.Add(currentNote);
+            if (l != null && bookLoaded && bookOld)
+                notes.Add(L.T("База не синхронизировалась больше 12 часов: адреса, выданные коллегами, могут быть не видны. Синхронизируйте её, пока есть интернет."));
             summary.SetResourceReference(TextBlock.ForegroundProperty, ok ? "Text" : "Muted");
             summary.Text = string.Join("\r\n", notes);
         }
