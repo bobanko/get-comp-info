@@ -66,13 +66,21 @@ namespace CompInfo
     // (user's choice 21.11.2026: a flash drive goes from computer to computer and can be lost).
     public static class DomainAccount
     {
-        public static string Load()
+        // Each domain keeps its own account name: domainUser for the main one, domainUser.<domain> for the others.
+        public static string Load(string domain)
         {
             if (Settings.Get("domainPassword", "").Length > 0) Settings.Set("domainPassword", "");
-            return Settings.Get("domainUser", "");
+            return Settings.Get(Key(domain), "");
         }
 
-        public static void Save(string user) { Settings.Set("domainUser", (user ?? "").Trim()); }
+        public static void Save(string domain, string user) { Settings.Set(Key(domain), (user ?? "").Trim()); }
+
+        static string Key(string domain)
+        {
+            ComputerPolicy p = ComputerPolicy.Load();
+            string known = p.KnownDomain(domain);
+            return known == null || known == p.DomainName ? "domainUser" : "domainUser." + known;
+        }
     }
     // The record of this computer in the local database, saved right after a change of name, domain or address.
     public static class RecordUpdate

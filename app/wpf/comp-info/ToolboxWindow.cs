@@ -177,7 +177,7 @@ namespace CompInfo.Wpf
                     Description = L.T("Сведения об этом компьютере сохраняются в базу рядом с программой сами: при запуске и при любом изменении, в том числе комментария. В облако запись попадает при синхронизации.") },
                 new Section { Key = "domain", Title = L.T("Домен"), Icon = Glyph.Domain, NeedsAdmin = true,
                     Create = () => new ComputerView(true) { RestartAsAdministrator = window.RestartAsAdministrator },
-                    Description = L.T("Ввод в домен gu.gvardia.mvs со свободным IP-адресом из базы и вывод в рабочую группу WORKGROUP с возвратом сети на DHCP. Префикс имени меняется вместе с доменом. После изменения нужна перезагрузка.") },
+                    Description = L.T("Ввод в домен gu.gvardia.mvs со свободным IP-адресом из базы или в закрытую сеть mosi.gvardia.mvs (адрес по DHCP) и вывод в рабочую группу WORKGROUP с возвратом сети на DHCP. Префикс имени меняется вместе с доменом. После изменения нужна перезагрузка.") },
                 new Section { Key = "lan", Title = L.T("Настройка сети"), Icon = Glyph.Network, NeedsAdmin = true, Create = () => new LanView(),
                     Description = L.T("IP-адрес, маска, шлюз и DNS проводного адаптера по профилям корпусов из облака, или автоматическая настройка (DHCP).") },
                 new Section { Key = "name", Title = L.T("Имя компьютера"), Icon = Glyph.Tag, NeedsAdmin = true,

@@ -237,9 +237,12 @@ namespace CompInfo
             try { expected = NetworkProfiles.Read(AppPaths.File("network-profiles.json")).DomainName; } catch (Exception) { }
             if (string.IsNullOrEmpty(expected)) expected = ComputerPolicy.Load().DomainName;
             bool member = Wmi.Bool(row, "PartOfDomain");
-            bool correct = member && string.Equals(actual.TrimEnd('.'), (expected ?? "").TrimEnd('.'), StringComparison.OrdinalIgnoreCase);
+            // the closed network of the unit has a domain of its own
+            ComputerPolicy policy = ComputerPolicy.Load();
+            bool correct = member && (string.Equals(actual.TrimEnd('.'), (expected ?? "").TrimEnd('.'), StringComparison.OrdinalIgnoreCase) || policy.KnownDomain(actual) != null);
             if (correct)
-                return New(SecurityLevel.Good, L.T("Компьютер в домене ") + actual, L.T("Ожидаемый домен: ") + expected);
+                return New(SecurityLevel.Good, L.T("Компьютер в домене ") + actual,
+                    policy.IsClosed(actual) ? L.T("Домен закрытой сети подразделения") : L.T("Ожидаемый домен: ") + expected);
             // The name and the domain are fixed by the administrator (with the toolbox), not by SUSpector itself.
             string fix = "\n" + L.T("Чтобы исправить, обратитесь к системному администратору.");
             if (!member)

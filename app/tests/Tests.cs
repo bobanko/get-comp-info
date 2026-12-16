@@ -472,6 +472,10 @@ namespace CompInfo
                 new[] { "ivanov", "IVANOV" }, new[] { "Ёлка Ґ", "ELKA-G" }, new[] { "Объём Шъ", "OBEM-SH" }, new[] { "Цех №3", "TSEKH-№3" } };
             foreach (string[] d in designations) Check(ComputerNaming.Designation(d[0]) == d[1], "designation of " + d[0] + ": " + ComputerNaming.Designation(d[0]));
             ComputerPolicy p = new ComputerPolicy();
+            Check(p.Domains.Count == 2 && p.Domains[0] == "gu.gvardia.mvs" && p.Domains[1] == "mosi.gvardia.mvs", "unit domains: main first");
+            Check(p.KnownDomain("GU.GVARDIA.MVS.") == "gu.gvardia.mvs" && p.KnownDomain("Mosi.Gvardia.Mvs") == "mosi.gvardia.mvs", "unit domain in any case");
+            Check(p.KnownDomain("other.example") == null && p.KnownDomain(null) == null && p.KnownDomain("WORKGROUP") == null, "not a unit domain");
+            Check(p.IsClosed("mosi.gvardia.mvs") && !p.IsClosed("gu.gvardia.mvs") && !p.IsClosed(""), "closed network domain");
             Check(ComputerNaming.Suggested("IF-042-IVANOV", "FR", p, null, null) == "FR-042-IVANOV", "suggested: keep designation");
             Check(ComputerNaming.Suggested("DESKTOP-ABC", "IF", p, "Петров", null) == "IF-042-PETROV", "suggested: from designation");
             Check(ComputerNaming.Suggested("DESKTOP-ABC", "IF", p, null, "10.111.171.130") == "IF-042-171-130", "suggested: from IP");

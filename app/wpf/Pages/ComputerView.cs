@@ -28,6 +28,10 @@ namespace CompInfo.Wpf
         readonly FormGrid form = new FormGrid();
         readonly RadioButton internet = new RadioButton { Margin = new Thickness(0, 0, 18, 0) }, domainNet = new RadioButton();
         readonly StackPanel networkRow = new StackPanel { Orientation = Orientation.Horizontal };
+        // Joining: the main domain (address from the database) or the closed network (address from its DHCP).
+        readonly RadioButton mainDomain = new RadioButton { Margin = new Thickness(0, 0, 0, 4) }, closedDomain = new RadioButton();
+        readonly StackPanel domainRow = new StackPanel();
+        string accountDomain;   // the domain whose remembered account the account button shows
         readonly CheckBox renameOnLeave = new CheckBox { IsChecked = true };
         readonly TextBox designation = new TextBox { Width = 170, MaxLength = 64 };
         readonly TextBlock preview = new TextBlock { TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold };
@@ -86,6 +90,15 @@ namespace CompInfo.Wpf
                 r.Checked += delegate { UpdatePreview(); };
                 networkRow.Children.Add(r);
             }
+            mainDomain.Content = policy.DomainName + L.T(" — сеть корпусов, адрес из базы");
+            closedDomain.Content = policy.ClosedDomainName + L.T(" — закрытая сеть, адрес по DHCP, настройки сети не меняются");
+            string domainGroup = Guid.NewGuid().ToString("N");
+            foreach (RadioButton r in new[] { mainDomain, closedDomain })
+            {
+                r.GroupName = domainGroup;
+                r.Checked += delegate { if (!filling) DomainChanged(); };
+                domainRow.Children.Add(r);
+            }
             renameOnLeave.Content = L.T("Сменить префикс на ") + policy.InternetPrefix + L.T(" (интернет)");
             renameOnLeave.Click += delegate { if (!filling) UpdateRows(); };
             designation.TextChanged += delegate { if (!filling) designationEdited = true; UpdatePreview(); };
@@ -118,8 +131,9 @@ namespace CompInfo.Wpf
             profilesNote.SetResourceReference(TextBlock.ForegroundProperty, "Warn");
             dhcpOnLeave.Content = L.T("Переключить сеть на DHCP");
             dhcpOnLeave.Click += delegate { if (!filling) UpdatePreview(); };
-            domainAccount.UserChanged = user => DomainAccount.Save(user);
+            domainAccount.UserChanged = user => DomainAccount.Save(AccountDomain, user);
 
+            form.Add(L.T("Домен"), domainRow);
             form.Add(L.T("Назначение сети"), networkRow);
             form.Add(L.T("Имя"), renameOnLeave);
             form.Add(L.T("Обозначение"), designation);
@@ -239,8 +253,8 @@ namespace CompInfo.Wpf
                 return;
             }
             if (s.DomainRole >= 4) { state.Show(Severity.Error, Glyph.Warning, L.T("Изменения на контроллере домена не поддерживаются.")); return; }
-            if (domainMode) now.Text += L.T("\r\nДомен подразделения: ") + policy.DomainName;
-            if (s.PartOfDomain && !string.Equals(s.Domain, policy.DomainName, StringComparison.OrdinalIgnoreCase))
+            if (domainMode) now.Text += L.T("\r\nДомены подразделения: ") + string.Join(", ", policy.Domains);
+            if (s.PartOfDomain && policy.KnownDomain(s.Domain) == null)
             {
                 state.Show(Severity.Error, Glyph.Warning, L.T("Компьютер состоит в другом домене. Автоматический перенос не поддерживается."));
                 return;
@@ -256,14 +270,16 @@ namespace CompInfo.Wpf
             designationEdited = false;
             filling = true;
             localAccount.ClearPassword();
-            // the remembered name of the domain account (comp-info.ini); a password kept by an older version is wiped
-            string savedUser = DomainAccount.Load();
-            if (domainAccount.User.Length == 0) domainAccount.Set(savedUser, null);
+            // the domain chosen last time: a technician usually prepares several computers of one network in a row
+            bool closed = operation == "Join" && policy.IsClosed(Settings.Get("joinDomain", ""));
+            closedDomain.IsChecked = closed;
+            mainDomain.IsChecked = !closed;
+            LoadAccount();
             if (operation == "Rename") { internet.IsChecked = !s.PartOfDomain && !s.Name.StartsWith(policy.DomainPrefix + "-"); domainNet.IsChecked = internet.IsChecked != true; }
             else { domainNet.IsChecked = operation == "Join"; internet.IsChecked = operation != "Join"; }
             renameOnLeave.IsChecked = dhcpOnLeave.IsChecked = true;
             filling = false;
-            AdminGlyph.Label(apply, operation == "Rename" ? L.T(" Переименовать").Trim() : operation == "Join" ? L.T(" Ввести в ").Trim() + " " + policy.DomainName : L.T(" Вывести из ").Trim() + " " + policy.DomainName);
+            LabelApply();
             apply.ToolTip = "Ctrl+Enter";
             UpdateRows();
             editor.Visibility = Visibility.Visible;
@@ -272,8 +288,8 @@ namespace CompInfo.Wpf
             string ip = null;
             if (operation == "Join") await LoadJoinData();
             else if (operation == "Leave") await LoadLeaveData();
-            if (operation != "Join") { try { ip = ComputerSnapshot.MainIpAddress(); } catch (Exception) { } }
-            SuggestDesignation(ip ?? PlannedAddress());
+            if (operation != "Join" || Closed) { try { ip = ComputerSnapshot.MainIpAddress(); } catch (Exception) { } }
+            SuggestDesignation(ip ?? (Closed ? null : PlannedAddress()));
             designationEdited = false;
             UpdatePreview();
             if (designation.IsVisible && operation != "Leave") designation.Focus();
@@ -288,19 +304,65 @@ namespace CompInfo.Wpf
             filling = false;
         }
 
-        // Rows of the operation: the name for all but a leave without renaming, network and database for joining,
-        // local administrator and DHCP for leaving, domain account where the domain is contacted.
+        // ---------- the domain ----------
+
+        // Joining the closed network: its DHCP gives the address, the network is not touched.
+        bool Closed { get { return operation == "Join" && closedDomain.IsChecked == true; } }
+
+        string JoinDomain { get { return closedDomain.IsChecked == true ? policy.ClosedDomainName : policy.DomainName; } }
+
+        // The domain the account is for: the one to join, or the one the computer is in.
+        string AccountDomain
+        {
+            get { return operation == "Join" ? JoinDomain : current != null && current.PartOfDomain ? current.Domain : policy.DomainName; }
+        }
+
+        // The remembered name of the domain account of this domain (comp-info.ini); a password kept by an older version is wiped.
+        // A name already shown stays while the domain is the same.
+        void LoadAccount()
+        {
+            string d = policy.KnownDomain(AccountDomain) ?? AccountDomain;
+            if (d == accountDomain && domainAccount.User.Length > 0) return;
+            accountDomain = d;
+            domainAccount.Set(DomainAccount.Load(d), null);
+        }
+
+        void LabelApply()
+        {
+            string leaving = current != null ? policy.KnownDomain(current.Domain) ?? current.Domain : policy.DomainName;
+            AdminGlyph.Label(apply, operation == "Rename" ? L.T(" Переименовать").Trim() : operation == "Join" ? L.T(" Ввести в ").Trim() + " " + JoinDomain : L.T(" Вывести из ").Trim() + " " + leaving);
+        }
+
+        void DomainChanged()
+        {
+            Settings.Set("joinDomain", JoinDomain);
+            LoadAccount();
+            LabelApply();
+            if (!designationEdited && current != null && !System.Text.RegularExpressions.Regex.IsMatch(current.Name, "^[A-Z]{2,3}-\\d{3}-.+$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            {
+                string ip = null;
+                if (Closed) { try { ip = ComputerSnapshot.MainIpAddress(); } catch (Exception) { } }
+                else ip = PlannedAddress();
+                SuggestDesignation(ip);
+            }
+            UpdateRows();
+        }
+
+        // Rows of the operation: the name for all but a leave without renaming, domain, network and database for joining
+        // (no network in the closed one), local administrator and DHCP for leaving, domain account where the domain is contacted.
         void UpdateRows()
         {
             bool join = operation == "Join", leave = operation == "Leave";
             bool named = !leave || renameOnLeave.IsChecked == true;
+            form.Show(domainRow, join && !string.IsNullOrEmpty(policy.ClosedDomainName));
             form.Show(networkRow, operation == "Rename" && current != null && !current.PartOfDomain);
             form.Show(renameOnLeave, leave);
             form.Show(designation, named);
             form.Show(preview, named);
-            form.Show(syncRow, join);
-            form.Show(profilesNote, join && profiles.Missing);
-            bool lan = join && !profiles.Missing;
+            bool byOffice = join && !Closed;
+            form.Show(syncRow, byOffice);
+            form.Show(profilesNote, byOffice && profiles.Missing);
+            bool lan = byOffice && !profiles.Missing;
             form.Show(lanAdapter, lan);
             form.Show(office, lan);
             bool keepNetwork = lan && Office == null;
@@ -377,7 +439,7 @@ namespace CompInfo.Wpf
             }
             if (lanAdapter.Items.Count > 0) lanAdapter.SelectedIndex = select;
             filling = false;
-            if (wired.Count == 0 && !profiles.Missing) status.Show(Severity.Error, Glyph.Warning, L.T("Проводные сетевые адаптеры не найдены."));
+            if (wired.Count == 0 && !profiles.Missing && !Closed) status.Show(Severity.Error, Glyph.Warning, L.T("Проводные сетевые адаптеры не найдены."));
             AdapterChanged();
         }
 
@@ -512,7 +574,7 @@ namespace CompInfo.Wpf
             else { ipNote.Text = L.T("свободен по базе"); good = true; }
             ipNote.SetResourceReference(TextBlock.ForegroundProperty, good ? "Good" : "Bad");
             // A name made from the address follows it until the technician types a designation.
-            if (!designationEdited && current != null && !System.Text.RegularExpressions.Regex.IsMatch(current.Name, "^[A-Z]{2,3}-\\d{3}-.+$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            if (!designationEdited && !Closed && current != null &&!System.Text.RegularExpressions.Regex.IsMatch(current.Name, "^[A-Z]{2,3}-\\d{3}-.+$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
                 SuggestDesignation(ip);
             UpdatePreview();
         }
@@ -566,7 +628,7 @@ namespace CompInfo.Wpf
                 preview.SetResourceReference(TextBlock.ForegroundProperty, issue != null ? "Bad" : "Accent");
             }
             bool hostOk = Host >= hostMin && Host <= hostMax;
-            bool networkReady = operation != "Join" || profiles.Missing || Office == null || (SelectedAdapter != null && Segment.HasValue && hostOk);
+            bool networkReady = operation != "Join" || Closed || profiles.Missing || Office == null ||(SelectedAdapter != null && Segment.HasValue && hostOk);
             apply.IsEnabled = issue == null && networkReady && !running && !syncing;
         }
 
@@ -574,7 +636,7 @@ namespace CompInfo.Wpf
         {
             NetworkProfiles.Location l = Office;
             Adapter a = SelectedAdapter;
-            if (operation != "Join" || profiles.Missing || l == null || a == null || !Segment.HasValue) return null;
+            if (operation != "Join" || Closed || profiles.Missing || l == null || a == null || !Segment.HasValue) return null;
             return new ComputerChange.NetworkPlan
             {
                 AdapterIndex = a.Index, AdapterName = a.Name, AdapterGuid = a.Guid, Ip = PlannedAddress(), Mask = l.SubnetMask,
@@ -588,6 +650,7 @@ namespace CompInfo.Wpf
             var o = new JsonObject();
             o["page"] = key;
             o["operation"] = operation;
+            o["domain"] = JoinDomain;
             o["designation"] = designation.Text;
             o["internet"] = internet.IsChecked == true;
             o["renameOnLeave"] = renameOnLeave.IsChecked == true;
@@ -609,7 +672,14 @@ namespace CompInfo.Wpf
         void Fill(JsonObject o)
         {
             filling = true;
-            if (o["internet"] is bool) { internet.IsChecked = (bool)o["internet"]; domainNet.IsChecked = internet.IsChecked != true; }
+            if (operation == "Join" && policy.KnownDomain(o.Text("domain")) != null)
+            {
+                closedDomain.IsChecked = policy.IsClosed(o.Text("domain"));
+                mainDomain.IsChecked = closedDomain.IsChecked != true;
+                accountDomain = policy.KnownDomain(AccountDomain);
+                LabelApply();
+            }
+            if (o["internet"] is bool){ internet.IsChecked = (bool)o["internet"]; domainNet.IsChecked = internet.IsChecked != true; }
             if (o["renameOnLeave"] is bool) renameOnLeave.IsChecked = (bool)o["renameOnLeave"];
             if (o["dhcpOnLeave"] is bool) dhcpOnLeave.IsChecked = (bool)o["dhcpOnLeave"];
             designation.Text = o.Text("designation") ?? "";
@@ -617,7 +687,7 @@ namespace CompInfo.Wpf
             domainAccount.Set(o.Text("domainUser"), o.Text("domainPassword"));
             filling = false;
             designationEdited = true;
-            if (operation == "Join" && !profiles.Missing)
+            if (operation == "Join" && !Closed && !profiles.Missing)
             {
                 foreach (Choice i in lanAdapter.Items)
                     if (((Adapter)i.Value).Guid == o.Text("adapter")) { filling = true; lanAdapter.SelectedItem = i; filling = false; }
@@ -651,17 +721,18 @@ namespace CompInfo.Wpf
             if (needsDomain && (!domainAccount.HasPassword || domainAccount.User.Length == 0) && !domainAccount.Ask()) return;
             if (operation == "Leave" && localAccount.User.Length == 0) { status.Show(Severity.Error, Glyph.Warning, L.T("Укажите локального администратора: доменные профили не преобразуются в локальные.")); return; }
             if (needsDomain && domainAccount.User.Length == 0) { status.Show(Severity.Error, Glyph.Warning, L.T("Укажите доменную учётную запись с правом выполнения операции.")); return; }
-            if (needsDomain) DomainAccount.Save(domainAccount.User);
+            if (needsDomain) DomainAccount.Save(AccountDomain, domainAccount.User);
             var r = new ComputerChange.Request
             {
                 Operation = operation,
                 Name = operation == "Leave" && renameOnLeave.IsChecked != true ? s.Name : FullName,
+                Domain = operation == "Join" ? JoinDomain : null,
                 LocalUser = localAccount.User, LocalPassword = localAccount.Password ?? "",
                 DomainUser = domainAccount.User, DomainPassword = domainAccount.Password ?? "",
                 Network = NetworkPlan(),
             };
             if (operation == "Leave" && dhcpOnLeave.IsChecked == true) r.DhcpAdapters = new List<Adapter>(staticAdapters);
-            string targetDomain = operation == "Join" ? policy.DomainName : operation == "Leave" ? policy.WorkgroupName : s.Domain;
+            string targetDomain = operation == "Join" ? JoinDomain : operation == "Leave" ? policy.WorkgroupName : s.Domain;
             if (!confirmed)
             {
                 string action = operation == "Rename" ? L.T("Переименование") : operation == "Join" ? L.T("Ввод в домен") : L.T("Вывод из домена");
@@ -673,6 +744,7 @@ namespace CompInfo.Wpf
                         (r.Network.Dns.Count > 0 ? ", DNS " + string.Join(", ", r.Network.Dns) : "") +
                         (addressOwner != null ? L.T("\nВнимание: в базе этот адрес у ") + addressOwner + "." : "");
                 }
+                else if (Closed) question += L.T("\nСеть: не меняется, адрес выдаёт DHCP закрытой сети");
                 if (r.DhcpAdapters.Count > 0)
                 {
                     var names = new List<string>();

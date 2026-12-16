@@ -179,6 +179,8 @@ namespace CompInfo
     {
         public string UnitCode = "042";
         public string DomainName = "gu.gvardia.mvs";
+        // The closed network: addresses come from its DHCP, so joining it sets no address, only the domain.
+        public string ClosedDomainName = "mosi.gvardia.mvs";
         public string WorkgroupName = "WORKGROUP";
         public string InternetPrefix = "IF";
         public string DomainPrefix = "FR";
@@ -188,6 +190,31 @@ namespace CompInfo
         public static ComputerPolicy Load()
         {
             return new ComputerPolicy();
+        }
+
+        // The domains a computer of the unit may be in: the main one first.
+        public List<string> Domains
+        {
+            get
+            {
+                List<string> list = new List<string>();
+                if (!string.IsNullOrEmpty(DomainName)) list.Add(DomainName);
+                if (!string.IsNullOrEmpty(ClosedDomainName)) list.Add(ClosedDomainName);
+                return list;
+            }
+        }
+
+        // The name of the unit's domain as Windows gives it (any case, with or without the final dot), or null.
+        public string KnownDomain(string domain)
+        {
+            string d = (domain ?? "").Trim().TrimEnd('.');
+            foreach (string known in Domains) if (string.Equals(d, known, StringComparison.OrdinalIgnoreCase)) return known;
+            return null;
+        }
+
+        public bool IsClosed(string domain)
+        {
+            return !string.IsNullOrEmpty(ClosedDomainName) && KnownDomain(domain) == ClosedDomainName;
         }
     }
 
@@ -457,6 +484,7 @@ namespace CompInfo
         {
             public string Operation;      // Rename, Join, Leave
             public string Name;           // Leave: the new local name (internet prefix), or the current one to keep it
+            public string Domain;         // Join: one of the unit's domains, null for the main one
             public string DomainUser, DomainPassword;
             public string LocalUser, LocalPassword;
             public NetworkPlan Network;   // Join: static address to set first, or null to keep the network as it is
@@ -482,8 +510,12 @@ namespace CompInfo
                 string issue = ComputerNaming.Issue(r.Name, prefix, p);
                 if (issue != null) throw new InvalidOperationException(issue);
             }
-            if (state.PartOfDomain && !string.Equals(state.Domain, p.DomainName, StringComparison.OrdinalIgnoreCase))
+            if (state.PartOfDomain && p.KnownDomain(state.Domain) == null)
                 throw new InvalidOperationException(L.T("Компьютер состоит в другом домене. Автоматический перенос не поддерживается."));
+            string joinDomain = r.Operation != "Join" ? null : string.IsNullOrEmpty(r.Domain) ? p.DomainName : p.KnownDomain(r.Domain);
+            if (r.Operation == "Join" && joinDomain == null) throw new InvalidOperationException(L.T("Неизвестный домен: ") + r.Domain);
+            if (joinDomain != null && p.IsClosed(joinDomain) && r.Network != null)
+                throw new InvalidOperationException(L.T("В закрытой сети адрес выдаёт DHCP: статический адрес не назначается."));
             if (r.Operation == "Rename" && state.PartOfDomain && prefix != p.DomainPrefix)
                 throw new InvalidOperationException(L.T("Сначала выведите компьютер из домена, затем назначайте имя интернет-сети."));
             if (r.Operation == "Rename" && string.Equals(state.Name, r.Name, StringComparison.OrdinalIgnoreCase)) return false;
@@ -512,10 +544,10 @@ namespace CompInfo
             if (needsDomain)
             {
                 r.Progress(L.T("Проверка домена…"));
-                TestDomainAfterNetworkChange(p.DomainName, r.Network != null);
+                TestDomainAfterNetworkChange(joinDomain ?? state.Domain, r.Network != null);
             }
             string targetName = r.Operation == "Leave" ? (leaveRename ? r.Name : state.Name) : r.Name;
-            string targetDomain = r.Operation == "Join" ? p.DomainName : r.Operation == "Leave" ? p.WorkgroupName : state.Domain;
+            string targetDomain = r.Operation == "Join" ? joinDomain : r.Operation == "Leave" ? p.WorkgroupName : state.Domain;
             bool targetMember = r.Operation == "Join" || (r.Operation != "Leave" && state.PartOfDomain);
             // Written BEFORE the system command: a partial failure must not permit a second change.
             WriteReceipt(state, r.Operation, targetName, targetDomain, targetMember);
@@ -532,7 +564,7 @@ namespace CompInfo
             if (needsDomain)
                 s.Append("$user = Read-Secret\n$password = ConvertTo-SecureString (Read-Secret) -AsPlainText -Force\n$credential = New-Object System.Management.Automation.PSCredential($user, $password)\n");
             if (r.Operation == "Join")
-                s.Append("$result = Add-Computer -DomainName " + PowerShell.Quote(p.DomainName) + " -Credential $credential" +
+                s.Append("$result = Add-Computer -DomainName " + PowerShell.Quote(joinDomain) +" -Credential $credential" +
                     (string.Equals(state.Name, r.Name, StringComparison.OrdinalIgnoreCase) ? "" : " -NewName " + PowerShell.Quote(r.Name)) + " -Force -PassThru -ErrorAction Stop\n");
             else
                 s.Append("$result = Rename-Computer -NewName " + PowerShell.Quote(r.Name) + (state.PartOfDomain ? " -DomainCredential $credential" : "") + " -Force -PassThru -ErrorAction Stop\n");
