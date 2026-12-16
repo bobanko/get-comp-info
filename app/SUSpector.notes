@@ -2,6 +2,15 @@
 # A line with a version starts its section, then one "- " line per change. tools\build-suspector-release.ps1
 # takes the section of the version it builds and stops when there is none: write it when raising the version.
 
+2026.12.16.1
+- feat: a computer in the closed network domain mosi.gvardia.mvs counts as being in the right domain
+- feat: trigger words have importance levels and file masks (*.pfx), the administrator edits them in the cloud
+- feat: found documents are grouped by user and place: whose profile and which folder holds the traces; the bins of every user are checked
+- feat: after an unexpected error the program saves a report and offers to copy it
+- feat: a shorter «О программе» with section icons, the version line and a link to the program's page
+- perf: faster start; a new version is offered once the window is shown
+- style: the dark theme uses plain neutral greys, as Windows 11
+- fix: long labels of check boxes and option buttons wrap in a narrow window
 2026.11.21.2
 - feat: document search (button at the bottom, Ctrl+F) finds a lost work file by its name or text, on all disks or one of them, a flash drive too
 - feat: the check can be stopped (button or Esc); the result line is at the bottom, next to the buttons
