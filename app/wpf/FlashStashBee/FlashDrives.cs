@@ -18,7 +18,8 @@ namespace CompInfo.Wpf
     // The flash drives inserted right now — for the blacklist in the settings window.
     public static class FlashDrives
     {
-        // Letter -> USB serial for USB disks (core, BusType=7).
+        // Letter -> USB serial for USB disks (core, BusType=7). A long serial in its cut form: the folders and
+        // blacklists made so far have it.
         public static Dictionary<string, string> UsbSerials()
         {
             var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -28,7 +29,7 @@ namespace CompInfo.Wpf
                     foreach (string tok in (disk.DriveLetters ?? "").Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries))
                     {
                         string t = tok.Trim();
-                        if (t.Length >= 1 && char.IsLetter(t[0])) map[t.Substring(0, 1)] = disk.Serial ?? "";
+                        if (t.Length >= 1 && char.IsLetter(t[0])) map[t.Substring(0, 1)] = disk.InstanceSerial ?? "";
                     }
             }
             catch (Exception) { }

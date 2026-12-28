@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Management;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -242,6 +243,8 @@ namespace CompInfo
         public string Name;
         public long Size;
         public string Serial;
+        // The serial as USBSTOR has it, cut if long. FlashStashBee names its folders and keeps its blacklist by it.
+        public string InstanceSerial;
         public string VolumeName;
         public string DriveLetters;
 
@@ -291,7 +294,9 @@ namespace CompInfo
                 d.Name = Wmi.Str(row, "FriendlyName") ?? "";
                 d.Size = Wmi.Num(row, "Size");
                 string id;
-                d.Serial = SerialFromDeviceId(deviceIds.TryGetValue(d.Number, out id) ? id : "");
+                deviceIds.TryGetValue(d.Number, out id);
+                d.InstanceSerial = SerialFromDeviceId(id);
+                d.Serial = FullSerial(d.InstanceSerial, ParentId(id));
                 List<string> letters;
                 if (driveLetters.TryGetValue(d.Number, out letters))
                 {
@@ -305,14 +310,36 @@ namespace CompInfo
             return result;
         }
 
-        // USBSTOR's instance holds the USB serial followed by the LUN suffix.
+        // USBSTOR's instance holds the USB serial followed by the LUN suffix (it may be cut, see FullSerial).
         // Windows-generated instance IDs contain '&' and are not device serials.
         public static string SerialFromDeviceId(string pnpDeviceId)
         {
             System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(pnpDeviceId ?? "", @"^USBSTOR\\[^\\]+\\([^\\]+)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
             if (!m.Success) return "";
-            string serial = System.Text.RegularExpressions.Regex.Replace(m.Groups[1].Value, @"&\d+$", "");
+            string serial = System.Text.RegularExpressions.Regex.Replace(m.Groups[1].Value, @"&\d*$", "");
             return serial.Contains("&") ? "" : serial;
         }
+
+        // Windows cuts the instance ID of a USBSTOR disk to 63 characters, and a longer serial with it. The parent, the
+        // USB device itself (USB\VID_...&PID_...\<serial>), keeps the whole serial.
+        public static string FullSerial(string serial, string parentId)
+        {
+            System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(parentId ?? "", @"^USB\\[^\\]+\\([^\\]+)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            return !string.IsNullOrEmpty(serial) && m.Success && m.Groups[1].Value.StartsWith(serial, StringComparison.OrdinalIgnoreCase)
+                ? m.Groups[1].Value.ToUpperInvariant() : serial;
+        }
+
+        // The instance ID of the parent device; "" if the device is gone or has none.
+        static string ParentId(string deviceId)
+        {
+            uint device, parent;
+            StringBuilder id = new StringBuilder(201);   // MAX_DEVICE_ID_LEN + 1
+            return !string.IsNullOrEmpty(deviceId) && CM_Locate_DevNodeW(out device, deviceId, 0) == 0 && CM_Get_Parent(out parent, device, 0) == 0
+                && CM_Get_Device_IDW(parent, id, id.Capacity, 0) == 0 ? id.ToString() : "";
+        }
+
+        [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] static extern int CM_Locate_DevNodeW(out uint device, string deviceId, uint flags);
+        [DllImport("cfgmgr32.dll")] static extern int CM_Get_Parent(out uint parent, uint device, uint flags);
+        [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] static extern int CM_Get_Device_IDW(uint device, StringBuilder id, int length, uint flags);
     }
 }
