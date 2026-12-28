@@ -45,6 +45,7 @@ namespace CompInfo
             Run("cloud state", CloudStateFile);
             Run("computer names match PowerShell", ComputerNames);
             Run("a join goes on after the rename", JoinAfterRename);
+            Run("a domain account refused by Windows", RefusedAccount);
             Run("trigger words", TriggerWordList);
             Run("trigger words from the cloud", TriggerWordsFromCloud);
             Run("security document scan", SecurityDocumentScan);
@@ -473,6 +474,24 @@ namespace CompInfo
             r.Id = "id-a";
             Check(back.StatusOf(r) == CloudState.Missing, "ids are case-sensitive");
             Directory.Delete(dir, true);
+        }
+
+        // The text of Add-Computer around the reason of Windows, in the language of this Windows.
+        static void RefusedAccount()
+        {
+            foreach (int code in new[] { 1326, 1909, 5 })
+            {
+                string reason = new System.ComponentModel.Win32Exception(code).Message.TrimEnd('.', ' ');
+                try
+                {
+                    ComputerChange.RunWithAccount("throw \"Computer 'A' failed to join domain 'B' from its current workgroup 'C' with following error message: $(([ComponentModel.Win32Exception]" + code + ").Message).\"", null);
+                    Check(false, "no error for code " + code);
+                }
+                catch (ComputerChange.AccountException e) { Check(e.Message == reason, "the reason of code " + code + ": " + e.Message); }
+            }
+            try { ComputerChange.RunWithAccount("throw 'The network path was not found.'", null); Check(false, "no error"); }
+            catch (InvalidOperationException e) { Check(!(e is ComputerChange.AccountException) && e.Message == "The network path was not found.", "another error is not about the account: " + e.Message); }
+            ComputerChange.RunWithAccount("$x = Read-Secret; if ($x -ne 'пароль') { throw 'secret' }", new[] { "пароль" });
         }
 
         // «Домен» under a new name: the rename and the restart first, then the join with the remembered form.

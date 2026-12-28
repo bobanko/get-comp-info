@@ -565,6 +565,37 @@ namespace CompInfo
             public AddressInUseException(string message) : base(message) { }
         }
 
+        // The domain refused the account (password, rights, locked…); the message is the reason given by Windows.
+        public class AccountException : InvalidOperationException
+        {
+            public AccountException(string message) : base(message) { }
+        }
+
+        // Reasons another account or password can help with: no rights, wrong name or password, restrictions, not allowed here,
+        // expired, disabled, no such logon right, expired account, password to be changed, locked, bad name, the computer
+        // object of somebody else, too many computers joined by this account.
+        const string AccountErrors = "5, 86, 1326, 1327, 1328, 1329, 1330, 1331, 1385, 1793, 1907, 1909, 2202, 2732, 8557";
+        const string AccountMark = "ACCOUNT:";
+
+        // Runs a command that signs in to the domain. Add-Computer and Rename-Computer give no error code, only the text of
+        // Windows for it inside their own, so the texts of the codes are looked for.
+        public static void RunWithAccount(string script, string[] secrets)
+        {
+            try
+            {
+                PowerShell.Run("try {\n" + script + "\n} catch {\n" +
+                    "  foreach ($code in " + AccountErrors + ") {\n" +
+                    "    $text = ([ComponentModel.Win32Exception][int]$code).Message.TrimEnd('.', ' ')\n" +
+                    "    if ($text -and $_.Exception.Message.Contains($text)) { throw ('" + AccountMark + "' + $text) }\n" +
+                    "  }\n  throw\n}\n", secrets, false);
+            }
+            catch (InvalidOperationException e)
+            {
+                if (e.Message.StartsWith(AccountMark)) throw new AccountException(e.Message.Substring(AccountMark.Length));
+                throw;
+            }
+        }
+
         // Static address for the domain network, set before joining.
         public class NetworkPlan
         {
@@ -673,7 +704,18 @@ namespace CompInfo
             else
                 s.Append("$result = Rename-Computer -NewName " + PowerShell.Quote(r.Name) + (state.PartOfDomain ? " -DomainCredential $credential" : "") + " -Force -PassThru -ErrorAction Stop\n");
             s.Append("if (-not $result.HasSucceeded) { throw 'Windows не подтвердила изменение. Перезагрузите компьютер и проверьте состояние.' }\n");
-            PowerShell.Run(s.ToString(), needsDomain ? new[] { r.DomainUser, r.DomainPassword } : null, false);
+            if (!needsDomain) PowerShell.Run(s.ToString(), null, false);
+            else
+                try { RunWithAccount(s.ToString(), new[] { r.DomainUser, r.DomainPassword }); }
+                catch (AccountException e)
+                {
+                    // Nothing was changed: no restart is needed, the command can be repeated at once with another account.
+                    ComputerState after = ComputerState.Read();
+                    if (after.Name != state.Name || after.PartOfDomain != state.PartOfDomain || after.PendingName != null || after.PendingDomain)
+                        throw new InvalidOperationException(e.Message);
+                    ClearReceipt();
+                    throw;
+                }
             KeepJoinPlan(r);
             if (r.Operation == "Rename") SetRemoteNetwork(r, p);   // last: the rename needs the domain, and so the local network
             return true;

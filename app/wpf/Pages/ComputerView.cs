@@ -883,6 +883,7 @@ namespace CompInfo.Wpf
             string dataPath = AppPaths.Data;
             ComputerPolicy p = policy;
             bool refresh = true;
+            string rejected = null;   // why the domain refused the account
             try
             {
                 bool changed = await Task.Run(() =>
@@ -925,6 +926,13 @@ namespace CompInfo.Wpf
             }
             catch (Exception e)
             {
+                if (e is ComputerChange.AccountException)
+                {
+                    refresh = false;   // the form stays for another account
+                    rejected = e.Message;
+                    status.Show(Severity.Error, Glyph.Warning, L.T("Домен не принял учётную запись ") + r.DomainUser + ": " + rejected + L.T(".\r\nИмя и домен компьютера не изменены, перезагрузка не нужна."));
+                    return;
+                }
                 // Windows found the new address in use: remember it and offer the next free one.
                 if (e is ComputerChange.AddressInUseException)
                 {
@@ -942,7 +950,21 @@ namespace CompInfo.Wpf
                 running = false;
                 syncNow.IsEnabled = true;
                 if (refresh) Refresh(false); else UpdatePreview();
+                // after this method: the page is free again by then
+                if (rejected != null) Dispatcher.BeginInvoke(new Action(() => OfferAnotherAccount(rejected)));
             }
+        }
+
+        void OfferAnotherAccount(string reason)
+        {
+            string user = domainAccount.User;
+            int answer = Dialog.Choose(Window.GetWindow(this), Title, L.T("Домен не принял учётную запись ") + user + ":\n" + reason + ".\n\n" +
+                L.T("Имя и домен компьютера не изменены. Попробовать с другой учётной записью?"), Severity.Warning,
+                L.T("Другая учётная запись"), L.T("Ввести пароль ещё раз"), L.T("Отмена"));
+            if (answer != 0 && answer != 1) return;
+            if (answer == 0) domainAccount.Set("", null);   // an empty dialog
+            if (domainAccount.Ask()) Apply(true);
+            else domainAccount.Set(user, null);
         }
 
         void RestartComputer()
