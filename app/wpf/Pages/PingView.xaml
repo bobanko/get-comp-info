@@ -21,10 +21,6 @@
                     <Setter TargetName="Icon" Property="Text" Value="&#xE711;" />
                     <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource Bad}" />
                 </DataTrigger>
-                <DataTrigger Binding="{Binding State}" Value="Skipped">
-                    <Setter TargetName="Icon" Property="Text" Value="&#xE738;" />
-                    <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource Muted}" />
-                </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
         <DataTemplate x:Key="NodeCell">

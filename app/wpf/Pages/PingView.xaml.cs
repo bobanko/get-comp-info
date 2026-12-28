@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Threading.Tasks;
@@ -9,7 +10,7 @@ using System.Windows.Input;
 namespace CompInfo.Wpf
 {
     // «Быстрый ping» (PingPage of ToolPages.cs on WinForms): own address, gateway, DNS and domain or internet,
-    // one request per node, stopping at the first failure (QuickPing of Network.cs).
+    // one request per node; a failed node does not stop the check (QuickPing of Network.cs).
     public partial class PingView : UserControl, ISection
     {
         readonly ObservableCollection<PingRow> rows = new ObservableCollection<PingRow>();
@@ -53,19 +54,18 @@ namespace CompInfo.Wpf
                 QuickPing.Plan plan = await Task.Run(() => QuickPing.Prepare(profiles));
                 Adapter.Note(Glyph.Network, L.T("Адаптер: ") + plan.AdapterName + L.T(" (индекс ") + plan.AdapterIndex + ")");
                 foreach (QuickPing.Target t in plan.Targets) rows.Add(new PingRow(t.Label, t.Address ?? L.T("не настроен")));
+                var failed = new List<string>();
                 for (int i = 0; i < plan.Targets.Count; i++)
                 {
                     QuickPing.Target t = plan.Targets[i];
                     rows[i].Set("Running", L.T("отправка запроса, ожидание ответа…"));
                     string details = null;
                     string error = await Task.Run(() => { string d; string failure = QuickPing.Ping(t.Address, out d); details = d; return failure; });
-                    if (error == null) { rows[i].Set("Ok", L.T("ответил: ") + details); continue; }
-                    rows[i].Set("Failed", error);
-                    for (int j = i + 1; j < plan.Targets.Count; j++) rows[j].Set("Skipped", L.T("не проверялся"));
-                    Summary.Show(Severity.Warning, Glyph.Warning, L.T("Проверка остановлена на узле «") + t.Label + L.T("». Следующие узлы не проверялись."));
-                    return;
+                    if (error == null) rows[i].Set("Ok", L.T("ответил: ") + details);
+                    else { rows[i].Set("Failed", error); failed.Add(t.Label); }
                 }
-                Summary.Show(Severity.Success, Glyph.Check, L.T("Все узлы ответили."));
+                if (failed.Count > 0) Summary.Show(Severity.Warning, Glyph.Warning, L.T("Не ответили узлы: ") + string.Join(", ", failed));
+                else Summary.Show(Severity.Success, Glyph.Check, L.T("Все узлы ответили."));
             }
             catch (Exception e)
             {
@@ -79,7 +79,7 @@ namespace CompInfo.Wpf
         }
     }
 
-    // A node of the ping: Waiting, Running, Ok, Failed or Skipped.
+    // A node of the ping: Waiting, Running, Ok or Failed.
     public class PingRow : INotifyPropertyChanged
     {
         public string Label { get; private set; }
