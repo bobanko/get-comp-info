@@ -28,8 +28,12 @@ namespace CompInfo.Wpf
         readonly StackPanel stateActions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
         readonly StackPanel editor = new StackPanel { Visibility = Visibility.Collapsed };
         readonly FormGrid form = new FormGrid();
-        readonly RadioButton internet = new RadioButton { Margin = new Thickness(0, 0, 18, 0) }, domainNet = new RadioButton();
-        readonly StackPanel networkRow = new StackPanel { Orientation = Orientation.Horizontal };
+        readonly RadioButton internet = new RadioButton { Margin = new Thickness(0, 0, 18, 0) }, domainNet = new RadioButton { Margin = new Thickness(0, 0, 18, 0) }, remoteNet = new RadioButton();
+        readonly WrapPanel networkRow = new WrapPanel();
+        // Renaming for the remote access: WiFi gets the DNS servers of the policy.
+        readonly TextBlock remoteDns = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        List<Adapter> wifi = new List<Adapter>(), wifiToSet = new List<Adapter>();   // all, and those without these servers
+        string suggestedIp;
         // Joining: the main domain (address from the database) or the closed network (address from its DHCP).
         readonly RadioButton mainDomain = new RadioButton { Margin = new Thickness(0, 0, 0, 4) }, closedDomain = new RadioButton();
         readonly StackPanel domainRow = new StackPanel();
@@ -87,11 +91,17 @@ namespace CompInfo.Wpf
 
             internet.Content = policy.InternetPrefix + L.T(" — интернет");
             domainNet.Content = policy.DomainPrefix + L.T(" — локальная доменная сеть");
+            remoteNet.Content = policy.RemotePrefix + L.T(" — удалённый доступ к СЕД/MIA");
             string group = Guid.NewGuid().ToString("N");
-            foreach (RadioButton r in new[] { internet, domainNet })
+            foreach (RadioButton r in new[] { internet, domainNet, remoteNet })
             {
                 r.GroupName = group;
-                r.Checked += delegate { UpdatePreview(); };
+                r.Checked += delegate
+                {
+                    if (filling) return;
+                    if (!designationEdited && current != null) SuggestDesignation(suggestedIp);   // the length left depends on the prefix
+                    UpdateRows();
+                };
                 networkRow.Children.Add(r);
             }
             // long labels wrap in a narrow window
@@ -152,6 +162,7 @@ namespace CompInfo.Wpf
             form.Add(L.T("Локальный администратор"), localAccount);
             form.Add(L.T("Сеть"), dhcpOnLeave);
             form.Add(L.T("Сеть"), dhcpOnJoin);
+            form.Add(L.T("Сеть"), remoteDns);
             form.Add(L.T("Доменная учётная запись"), domainAccount);
             editor.Children.Add(form);
 
@@ -295,7 +306,11 @@ namespace CompInfo.Wpf
             closedDomain.IsChecked = closed;
             mainDomain.IsChecked = !closed;
             LoadAccount();
-            if (operation == "Rename") { internet.IsChecked = !s.PartOfDomain && !s.Name.StartsWith(policy.DomainPrefix + "-"); domainNet.IsChecked = internet.IsChecked != true; }
+            if (operation == "Rename")
+            {
+                string prefix = s.PartOfDomain ? policy.DomainPrefix : policy.PrefixOf(s.Name);
+                (prefix == policy.DomainPrefix ? domainNet : prefix == policy.RemotePrefix ? remoteNet : internet).IsChecked = true;
+            }
             else { domainNet.IsChecked = operation == "Join"; internet.IsChecked = operation != "Join"; }
             renameOnLeave.IsChecked = dhcpOnLeave.IsChecked = true;
             filling = false;
@@ -307,7 +322,9 @@ namespace CompInfo.Wpf
             string ip = null;
             if (operation == "Join") await LoadJoinData();
             else if (operation == "Leave") await LoadLeaveData();
+            else if (!s.PartOfDomain) await LoadWifi();
             if (operation != "Join" || Closed) { try { ip = ComputerSnapshot.MainIpAddress(); } catch (Exception) { } }
+            suggestedIp = ip;
             SuggestDesignation(ip ?? (Closed ? null : PlannedAddress()));
             designationEdited = false;
             UpdatePreview();
@@ -321,6 +338,29 @@ namespace CompInfo.Wpf
             filling = true;
             designation.Text = suggested.Substring((Prefix + "-" + policy.UnitCode + "-").Length);
             filling = false;
+        }
+
+        bool Remote { get { return operation == "Rename" && remoteNet.IsChecked == true; } }
+
+        async Task LoadWifi()
+        {
+            string[] dns = policy.RemoteDns;
+            string error = null;
+            wifi = new List<Adapter>();
+            wifiToSet = new List<Adapter>();
+            try
+            {
+                wifi = await Task.Run(() => LanSetup.WifiAdapters());
+                foreach (Adapter a in wifi) if (a.Status == "Disabled" || !LanSetup.HasDns(LanSetup.Read(a.Guid), dns)) wifiToSet.Add(a);
+            }
+            catch (Exception e) { error = e.Message; }
+            string servers = string.Join(", ", dns);
+            remoteDns.Text = error != null ? L.T("Не удалось прочитать сетевые адаптеры: ") + error
+                : wifi.Count == 0 ? L.T("WiFi-адаптер не найден: изменится только имя, DNS ") + servers + L.T(" задайте вручную.")
+                : (wifiToSet.Count == 0 ? L.T("DNS WiFi уже настроены: ") + servers : string.Join(", ", wifiToSet.ConvertAll(a => a.Name)) + " → DNS " + servers) +
+                  L.T(". IP-адрес и шлюз не меняются.\r\nПеред настройкой отсоедините сетевой кабель.");
+            remoteDns.SetResourceReference(TextBlock.ForegroundProperty, error != null || wifi.Count == 0 ? "Warn" : "Text");
+            UpdateRows();
         }
 
         // ---------- the domain ----------
@@ -390,6 +430,7 @@ namespace CompInfo.Wpf
             form.Show(localAccount, leave);
             form.Show(dhcpOnLeave, leave && staticAdapters.Count > 0);
             form.Show(dhcpOnJoin, Closed);
+            form.Show(remoteDns, Remote && remoteDns.Text.Length > 0);
             UpdatePreview();
         }
 
@@ -625,7 +666,7 @@ namespace CompInfo.Wpf
 
         // ---------- name, apply ----------
 
-        string Prefix { get { return operation == "Leave" ? policy.InternetPrefix : domainNet.IsChecked == true || operation != "Rename" ? policy.DomainPrefix : policy.InternetPrefix; } }
+        string Prefix { get { return operation == "Leave" ? policy.InternetPrefix : Remote ? policy.RemotePrefix : domainNet.IsChecked == true || operation != "Rename" ? policy.DomainPrefix : policy.InternetPrefix; } }
 
         string FullName { get { return Prefix + "-" + policy.UnitCode + "-" + ComputerNaming.Designation(designation.Text); } }
 
@@ -669,7 +710,7 @@ namespace CompInfo.Wpf
             o["operation"] = operation;
             o["domain"] = JoinDomain;
             o["designation"] = designation.Text;
-            o["internet"] = internet.IsChecked == true;
+            o["network"] = Prefix;
             o["renameOnLeave"] = renameOnLeave.IsChecked == true;
             o["dhcpOnLeave"] = dhcpOnLeave.IsChecked == true;
             // the passwords go over the local pipe to the copy with administrator rights only, never to a file
@@ -708,7 +749,8 @@ namespace CompInfo.Wpf
                 accountDomain = policy.KnownDomain(AccountDomain);
                 LabelApply();
             }
-            if (o["internet"] is bool){ internet.IsChecked = (bool)o["internet"]; domainNet.IsChecked = internet.IsChecked != true; }
+            if (operation == "Rename")
+                (o.Text("network") == policy.DomainPrefix ? domainNet : o.Text("network") == policy.RemotePrefix ? remoteNet : internet).IsChecked = true;
             if (o["renameOnLeave"] is bool) renameOnLeave.IsChecked = (bool)o["renameOnLeave"];
             if (o["dhcpOnLeave"] is bool) dhcpOnLeave.IsChecked = (bool)o["dhcpOnLeave"];
             designation.Text = o.Text("designation") ?? "";
@@ -765,6 +807,8 @@ namespace CompInfo.Wpf
                 JoinAfterRestart = renameFirst ? JoinPlan() : null,
             };
             if ((operation == "Leave" && dhcpOnLeave.IsChecked == true) || (Closed && !renameFirst)) r.DhcpAdapters = new List<Adapter>(staticAdapters);
+            if (Remote) r.RemoteDnsAdapters = new List<Adapter>(wifiToSet);
+            bool dnsOnly = r.RemoteDnsAdapters.Count > 0 && string.Equals(s.Name, r.Name, StringComparison.OrdinalIgnoreCase);
             string targetDomain = change == "Join" ? JoinDomain : operation == "Leave" ? policy.WorkgroupName : s.Domain;
             if (!confirmed)
             {
@@ -784,9 +828,11 @@ namespace CompInfo.Wpf
                     foreach (Adapter a in r.DhcpAdapters) names.Add(a.Name);
                     question += L.T("\nСеть: ") + string.Join(", ", names) + L.T(" → автоматически (DHCP)");
                 }
+                if (r.RemoteDnsAdapters.Count > 0)
+                    question += L.T("\nСеть: ") + string.Join(", ", r.RemoteDnsAdapters.ConvertAll(a => a.Name)) + " → DNS " + string.Join(", ", policy.RemoteDns);
                 if (operation == "Leave") question += L.T("\n\nДоменная учётная запись не нужна: объект компьютера в домене останется как есть.");
                 if (renameFirst) question += L.T("\n\nWindows примет новое имя только после перезагрузки. После неё войдите в Windows: программа откроется сама и продолжит ввод в домен ") + JoinDomain + ".";
-                else question += L.T("\n\nПотребуется перезагрузка. Новое состояние будет проверено при следующем открытии раздела.");
+                else if (!dnsOnly) question += L.T("\n\nПотребуется перезагрузка. Новое состояние будет проверено при следующем открытии раздела.");
                 if (!Dialog.Ask(owner, question, L.T("Применить изменения"), L.T("Назад"), Severity.Warning, Title)) return;
             }
 
@@ -808,7 +854,7 @@ namespace CompInfo.Wpf
                     if (r.Operation != "Leave" || r.Name != s.Name) ComputerChange.AssertInventoryReady(dataPath);
                     return ComputerChange.Apply(r, p);
                 });
-                if (!changed) { status.Show(Severity.Success, Glyph.Check, L.T("Компьютер уже имеет это имя. Изменения не требуются.")); return; }
+                if (!changed) { status.Show(Severity.Success, Glyph.Check, dnsOnly ? L.T("DNS WiFi настроены. Имя уже подходит, перезагрузка не нужна.") : L.T("Компьютер уже имеет это имя. Изменения не требуются.")); return; }
                 // The record gets the values that will be there after the restart: name, domain, address.
                 status.Note(Glyph.More, L.T("Обновление записи в локальной базе…"));
                 var expected = new Collection.Expected { Hostname = r.Name };

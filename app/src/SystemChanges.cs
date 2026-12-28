@@ -28,6 +28,14 @@ namespace CompInfo
             return result;
         }
 
+        // Built-in and USB WiFi adapters.
+        public static List<Adapter> WifiAdapters()
+        {
+            List<Adapter> result = new List<Adapter>();
+            foreach (Adapter a in Adapter.List()) if (a.Hardware && a.Wifi) result.Add(a);
+            return result;
+        }
+
         static int Priority(Adapter a)
         {
             if (string.Equals(a.Name, "Ethernet", StringComparison.OrdinalIgnoreCase)) return 0;
@@ -83,6 +91,29 @@ namespace CompInfo
         public static void Apply(int index, bool dhcp, string ip, int prefixLength, string gateway, IList<string> dns)
         {
             PowerShell.Run(Script(index, dhcp, ip, prefixLength, gateway, dns), null, !PowerShell.IsAdministrator());
+        }
+
+        // DNS servers alone: the address and the gateway stay as they are. An adapter just enabled may need a moment.
+        public static string DnsScript(int index, IList<string> dns)
+        {
+            List<string> quoted = new List<string>();
+            foreach (string d in dns) quoted.Add(PowerShell.Quote(d));
+            return "$index = " + index + "; $dns = @(" + string.Join(", ", quoted) + ")\n" +
+                "$adapter = Get-NetAdapter -InterfaceIndex $index -ErrorAction Stop\n" +
+                "$tries = 1\n" +
+                "if ($adapter.Status -eq 'Disabled') { $adapter | Enable-NetAdapter -Confirm:$false -ErrorAction Stop; $tries = 10 }\n" +
+                "for ($i = 1; ; $i++) {\n" +
+                "  try { Set-DnsClientServerAddress -InterfaceIndex $index -ServerAddresses $dns -ErrorAction Stop; break }\n" +
+                "  catch { if ($i -ge $tries) { throw \"Не удалось установить DNS $($dns -join ', ') на адаптере '$($adapter.Name)': $($_.Exception.Message)\" }; Start-Sleep -Milliseconds 500 }\n" +
+                "}\n";
+        }
+
+        // The adapter has exactly these DNS servers, set by hand.
+        public static bool HasDns(State s, IList<string> dns)
+        {
+            if (s == null || !s.DnsManual || s.Dns.Count != dns.Count) return false;
+            for (int i = 0; i < dns.Count; i++) if (s.Dns[i] != dns[i]) return false;
+            return true;
         }
 
         // Configured IPv4 settings of an adapter.
@@ -184,6 +215,18 @@ namespace CompInfo
         public string WorkgroupName = "WORKGROUP";
         public string InternetPrefix = "IF";
         public string DomainPrefix = "FR";
+        // Remote access to СЕД/MIA over the internet: the address and the gateway are not touched, but WiFi gets public DNS
+        // servers, so that the provider cannot filter the names (the network manual of the organization).
+        public string RemotePrefix = "ENH";
+        public string[] RemoteDns = { "1.1.1.1", "8.8.8.8" };
+
+        // The network type of a name; the internet when it has none of the prefixes.
+        public string PrefixOf(string name)
+        {
+            foreach (string prefix in new[] { DomainPrefix, RemotePrefix })
+                if ((name ?? "").StartsWith(prefix + "-", StringComparison.OrdinalIgnoreCase)) return prefix;
+            return InternetPrefix;
+        }
 
         public static string NoDomain { get { return L.T("Домен не задан: синхронизируйтесь с облаком, чтобы загрузить профили сети (в веб-интерфейсе — страница «Сеть», поле «Домен»)."); } }
 
@@ -241,7 +284,7 @@ namespace CompInfo
         // Null when the name is valid, otherwise the reason.
         public static string Issue(string name, string prefix, ComputerPolicy p)
         {
-            if (prefix != p.InternetPrefix && prefix != p.DomainPrefix) return L.T("Неизвестный тип сети.");
+            if (prefix != p.InternetPrefix && prefix != p.DomainPrefix && prefix != p.RemotePrefix) return L.T("Неизвестный тип сети.");
             if (name.Length > 15) return L.T("Полное имя должно содержать не больше 15 символов.");
             string start = Regex.Escape(prefix + "-" + p.UnitCode + "-");
             if (!Regex.IsMatch(name, "^" + start + "[A-Z0-9](?:[A-Z0-9-]*[A-Z0-9])?$"))
@@ -538,6 +581,7 @@ namespace CompInfo
             public NetworkPlan Network;   // Join: static address to set first, or null to keep the network as it is
             // Adapters to switch to DHCP: after leaving, or before joining the closed network (whose DHCP gives the address)
             public List<Adapter> DhcpAdapters = new List<Adapter>();
+            public List<Adapter> RemoteDnsAdapters = new List<Adapter>();   // Rename for the remote access: they get ComputerPolicy.RemoteDns
             public JsonObject JoinAfterRestart;   // Rename: the first step of a join, its form for after the restart
             public Action<string> Progress = delegate { };
             public readonly List<string> Warnings = new List<string>();
@@ -555,7 +599,7 @@ namespace CompInfo
             bool leaveRename = r.Operation == "Leave" && !string.IsNullOrEmpty(r.Name) && !string.Equals(r.Name, state.Name, StringComparison.OrdinalIgnoreCase);
             if (r.Operation != "Leave" || leaveRename)
             {
-                prefix = r.Name.StartsWith(p.DomainPrefix + "-") ? p.DomainPrefix : p.InternetPrefix;
+                prefix = p.PrefixOf(r.Name);
                 if (r.Operation == "Leave" && prefix != p.InternetPrefix) throw new InvalidOperationException(L.T("После вывода из домена нужно имя с префиксом интернет-сети."));
                 string issue = ComputerNaming.Issue(r.Name, prefix, p);
                 if (issue != null) throw new InvalidOperationException(issue);
@@ -568,6 +612,13 @@ namespace CompInfo
                 throw new InvalidOperationException(L.T("В закрытой сети адрес выдаёт DHCP: статический адрес не назначается."));
             if (r.Operation == "Rename" && state.PartOfDomain && prefix != p.DomainPrefix)
                 throw new InvalidOperationException(L.T("Сначала выведите компьютер из домена, затем назначайте имя интернет-сети."));
+            // Before the rename: if it fails, nothing is renamed and the change can be made again. Also under an unchanged name.
+            if (r.Operation == "Rename" && prefix == p.RemotePrefix)
+                foreach (Adapter a in r.RemoteDnsAdapters)
+                {
+                    r.Progress(L.T("Настройка DNS: ") + a.Name + "…");
+                    PowerShell.Run(LanSetup.DnsScript(a.Index, p.RemoteDns), null, false);
+                }
             if (r.Operation == "Rename" && string.Equals(state.Name, r.Name, StringComparison.OrdinalIgnoreCase)) return false;
             if (r.Operation == "Join")
             {

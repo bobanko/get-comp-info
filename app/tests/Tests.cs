@@ -508,6 +508,15 @@ namespace CompInfo
             Check(ComputerNaming.Suggested("DESKTOP-ABC", "FR", p, null, null) == "FR-042-PC", "suggested: fallback");
             Check(ComputerNaming.Suggested("XX-042-VERYLONGNAMEHERE", "IF", p, null, null) == "IF-042-VERYLONG", "suggested: cut to 15");
             Check(ComputerNaming.Suggested("DESKTOP", "IF", p, "---", null) == "IF-042-PC", "suggested: only hyphens");
+            Check(ComputerNaming.Suggested("IF-042-PETRENKO", "ENH", p, null, null) == "ENH-042-PETRENK", "suggested: remote access, one letter less");
+            Check(ComputerNaming.Issue("ENH-042-IVANOV", "ENH", p) == null && ComputerNaming.Issue("ENH-042-PETRENKO", "ENH", p) != null && ComputerNaming.MatchesPolicy("ENH-042-IVANOV"), "remote access name");
+            Check(p.PrefixOf("ENH-042-A") == "ENH" && p.PrefixOf("fr-042-A") == "FR" && p.PrefixOf("IF-042-A") == "IF" && p.PrefixOf("DESKTOP-A") == "IF", "network type of a name");
+            string script = LanSetup.DnsScript(7, p.RemoteDns);
+            Check(script.Contains("$index = 7; $dns = @('1.1.1.1', '8.8.8.8')") && !script.Contains("netsh") && !script.Contains("Gateway"), "remote access sets DNS alone");
+            LanSetup.State wifi = new LanSetup.State { Dhcp = true, DnsManual = true, Dns = new List<string> { "1.1.1.1", "8.8.8.8" } };
+            Check(LanSetup.HasDns(wifi, p.RemoteDns), "DNS already set");
+            wifi.DnsManual = false;
+            Check(!LanSetup.HasDns(wifi, p.RemoteDns) && !LanSetup.HasDns(null, p.RemoteDns), "the same DNS from DHCP is not set by hand");
             const string bad = "Нужно имя IF-042-...: латиница, цифры и дефис; окончание без дефиса по краям.";
             Check(ComputerNaming.Issue("IF-042-IVANOV", "IF", p) == null, "valid name");
             foreach (string n in new[] { "IF-042-", "IF-042--A", "IF-042-A-", "IF-042-ivanov", "IF-043-A", "IF-042-A_B" })

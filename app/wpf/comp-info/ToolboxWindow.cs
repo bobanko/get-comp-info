@@ -186,7 +186,8 @@ namespace CompInfo.Wpf
                     {
                         ComputerPolicy policy = ComputerPolicy.Load();
                         return L.T("Переименование по правилам: ") + policy.InternetPrefix + "-" + policy.UnitCode + L.T("-… для интернета, ") +
-                            policy.DomainPrefix + "-" + policy.UnitCode + L.T("-… для доменной сети. После изменения нужна перезагрузка.");
+                            policy.DomainPrefix + "-" + policy.UnitCode + L.T("-… для доменной сети, ") +
+                            policy.RemotePrefix + "-" + policy.UnitCode + L.T("-… для удалённого доступа к СЕД/MIA (с DNS для WiFi). После изменения нужна перезагрузка.");
                     } },
                 new Section { Key = "ping", Title = L.T("Быстрый ping"), Icon = Glyph.Ping, Create = () => new PingView(),
                     Description = L.T("Свой IP, шлюз, DNS, затем домен (в сети корпуса) или интернет. Один запрос на узел, до 2 секунд, проверяются все узлы.") },
