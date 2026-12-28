@@ -32,7 +32,8 @@ namespace CompInfo
             string wrapped =
                 "$ErrorActionPreference = 'Stop'\n" +
                 "$ProgressPreference = 'SilentlyContinue'\n" +
-                "function Read-Secret { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadLine())) }\n" +
+                // .NET puts a BOM before the first line when the console or the whole Windows works in UTF-8: base64 characters only
+                "function Read-Secret { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(([Console]::In.ReadLine() -replace '[^A-Za-z0-9+/=]', ''))) }\n" +
                 "try {\n" +
                 "  $output = & {\n" + script + "\n  } | Out-String\n" +
                 "  [IO.File]::WriteAllText(" + Quote(outputFile) + ", [string]$output, [Text.UTF8Encoding]::new($false))\n" +
