@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 
 namespace CompInfo
@@ -82,6 +83,53 @@ namespace CompInfo
             return known == null || known == p.DomainName ? "domainUser" : "domainUser." + known;
         }
     }
+    // Opens the program again after the restart, once, for the user of this session. The copy that makes the change runs as
+    // administrator, maybe with another account, so the RunOnce key is that of the user signed in to Windows.
+    public static class RunAfterRestart
+    {
+        [System.Runtime.InteropServices.DllImport("wtsapi32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+        static extern bool WTSQuerySessionInformationW(IntPtr server, int session, int info, out IntPtr buffer, out int bytes);
+
+        [System.Runtime.InteropServices.DllImport("wtsapi32.dll")]
+        static extern void WTSFreeMemory(IntPtr memory);
+
+        static string SessionInfo(int info)
+        {
+            IntPtr buffer; int bytes;
+            if (!WTSQuerySessionInformationW(IntPtr.Zero, -1, info, out buffer, out bytes)) throw new Win32Exception();
+            try { return System.Runtime.InteropServices.Marshal.PtrToStringUni(buffer) ?? ""; }
+            finally { WTSFreeMemory(buffer); }
+        }
+
+        // The SID of the user signed in to this session.
+        public static string SessionUserSid()
+        {
+            const int UserName = 5, DomainName = 7;
+            return new System.Security.Principal.NTAccount(SessionInfo(DomainName), SessionInfo(UserName))
+                .Translate(typeof(System.Security.Principal.SecurityIdentifier)).Value;
+        }
+
+        public static string Command(string exe, string page) { return "\"" + exe + "\" --page " + page; }
+
+        // False when it could not be set: the user opens the program by hand.
+        public static bool Set(string page)
+        {
+            try
+            {
+                string command = Command(Fmt.ExePath, page);
+                if (command.Length > 260) return false;   // the limit of RunOnce
+                using (Microsoft.Win32.RegistryKey user = Microsoft.Win32.Registry.Users.OpenSubKey(SessionUserSid(), true))
+                {
+                    if (user == null) return false;
+                    using (Microsoft.Win32.RegistryKey k = user.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\RunOnce"))
+                        k.SetValue("CompInfoToolbox", command, Microsoft.Win32.RegistryValueKind.String);
+                }
+                return true;
+            }
+            catch (Exception) { return false; }
+        }
+    }
+
     // The record of this computer in the local database, saved right after a change of name, domain or address.
     public static class RecordUpdate
     {

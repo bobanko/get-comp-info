@@ -280,6 +280,11 @@ namespace CompInfo
         public int DomainRole, ProductType;
         public Dictionary<string, string> Receipt;   // expected result of an unfinished change, or null
 
+        // The join to go on with after the restart that gives the computer its new name: the form of «Домен» without
+        // accounts and passwords, or null. NextJoin says whether it still applies.
+        public JsonObject JoinPlan;
+
+        public const string JoinKey = @"SYSTEM\CurrentControlSet\Control\ComputerInventoryCollector\PendingJoin";
         public const string ReceiptKey = @"SYSTEM\CurrentControlSet\Control\ComputerInventoryCollector\PendingChange";
 
         public static ComputerState Read()
@@ -307,6 +312,12 @@ namespace CompInfo
                         s.Receipt = new Dictionary<string, string>();
                         foreach (string n in receipt.GetValueNames()) s.Receipt[n] = Convert.ToString(receipt.GetValue(n));
                     }
+                }
+                using (RegistryKey join = lm.OpenSubKey(JoinKey))
+                {
+                    if (join != null)
+                        try { s.JoinPlan = Json.ParseObject(Convert.ToString(join.GetValue("Form"))); }
+                        catch (Exception) { }   // damaged: the form is filled by hand
                 }
             }
             return s;
@@ -337,6 +348,18 @@ namespace CompInfo
             }
         }
 
+        // The join waiting for the restart that has now happened: the computer has the name of the plan and nothing else is
+        // unfinished. The receipt of the rename may still be there: clearing it needs administrator rights.
+        public JsonObject NextJoin
+        {
+            get
+            {
+                if (JoinPlan == null || PartOfDomain || PendingName != null || PendingDomain) return null;
+                if (!string.Equals(Name, JoinPlan.Text("name"), StringComparison.OrdinalIgnoreCase)) return null;
+                return Receipt == null || (RebootedSinceReceipt && ReceiptMatches) ? JoinPlan : null;
+            }
+        }
+
         public bool RebootedSinceReceipt { get { return Receipt != null && ReceiptValue("Boot") != Boot; } }
     }
 
@@ -359,6 +382,31 @@ namespace CompInfo
         {
             using (RegistryKey lm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, Environment.Is64BitOperatingSystem ? RegistryView.Registry64 : RegistryView.Registry32))
                 lm.DeleteSubKeyTree(ComputerState.ReceiptKey, false);
+        }
+
+        static void WriteJoinPlan(JsonObject plan)
+        {
+            using (RegistryKey lm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, Environment.Is64BitOperatingSystem ? RegistryView.Registry64 : RegistryView.Registry32))
+            {
+                if (plan == null) { lm.DeleteSubKeyTree(ComputerState.JoinKey, false); return; }
+                using (RegistryKey k = lm.CreateSubKey(ComputerState.JoinKey)) k.SetValue("Form", Json.Compact(plan), RegistryValueKind.String);
+            }
+        }
+
+        // The change is done: its plan is replaced by the next one (null: none). A failure here must not look like a failed change.
+        static void KeepJoinPlan(Request r)
+        {
+            try { WriteJoinPlan(r.JoinAfterRestart); }
+            catch (Exception e) { if (r.JoinAfterRestart != null) r.Warnings.Add(L.T("Данные для ввода в домен не сохранены, после перезагрузки заполните форму ещё раз: ") + e.Message); }
+        }
+
+        static void AssertEditionCanJoin(ComputerState state)
+        {
+            if (state.ProductType != 1) return;
+            string edition;
+            using (RegistryKey k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion")) edition = Convert.ToString(k.GetValue("EditionID"));
+            if (!Regex.IsMatch(edition ?? "", "^(Professional|Enterprise|Education|IoTEnterprise|Ultimate)", RegexOptions.IgnoreCase))
+                throw new InvalidOperationException(L.T("Эта редакция Windows не поддерживается для ввода в домен."));
         }
 
         public static void AssertAllowed(ComputerState s)
@@ -490,6 +538,7 @@ namespace CompInfo
             public NetworkPlan Network;   // Join: static address to set first, or null to keep the network as it is
             // Adapters to switch to DHCP: after leaving, or before joining the closed network (whose DHCP gives the address)
             public List<Adapter> DhcpAdapters = new List<Adapter>();
+            public JsonObject JoinAfterRestart;   // Rename: the first step of a join, its form for after the restart
             public Action<string> Progress = delegate { };
             public readonly List<string> Warnings = new List<string>();
         }
@@ -524,14 +573,12 @@ namespace CompInfo
             {
                 if (state.PartOfDomain) throw new InvalidOperationException(L.T("Компьютер уже состоит в домене."));
                 if (prefix != p.DomainPrefix) throw new InvalidOperationException(L.T("Для домена требуется префикс доменной сети."));
-                if (state.ProductType == 1)
-                {
-                    string edition;
-                    using (RegistryKey k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion")) edition = Convert.ToString(k.GetValue("EditionID"));
-                    if (!Regex.IsMatch(edition ?? "", "^(Professional|Enterprise|Education|IoTEnterprise|Ultimate)", RegexOptions.IgnoreCase))
-                        throw new InvalidOperationException(L.T("Эта редакция Windows не поддерживается для ввода в домен."));
-                }
+                // Windows takes a new name only with a restart, so the rename comes first, as a change of its own.
+                if (!string.Equals(state.Name, r.Name, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(L.T("Сначала переименуйте компьютер и перезагрузите его, затем вводите в домен."));
             }
+            // before the rename too: a computer that cannot join is not renamed for it
+            if (r.Operation == "Join" || r.JoinAfterRestart != null) AssertEditionCanJoin(state);
             if (r.Operation == "Leave" && !state.PartOfDomain) throw new InvalidOperationException(L.T("Компьютер уже находится в рабочей группе."));
             if (r.Operation == "Leave")
             {
@@ -562,18 +609,19 @@ namespace CompInfo
                 PowerShell.Run(LeaveScript(p.WorkgroupName), null, false);
                 if (leaveRename) SetLocalName(r.Name);
                 SwitchToDhcp(r);
+                KeepJoinPlan(r);
                 return true;
             }
             StringBuilder s = new StringBuilder();
             if (needsDomain)
                 s.Append("$user = Read-Secret\n$password = ConvertTo-SecureString (Read-Secret) -AsPlainText -Force\n$credential = New-Object System.Management.Automation.PSCredential($user, $password)\n");
             if (r.Operation == "Join")
-                s.Append("$result = Add-Computer -DomainName " + PowerShell.Quote(joinDomain) +" -Credential $credential" +
-                    (string.Equals(state.Name, r.Name, StringComparison.OrdinalIgnoreCase) ? "" : " -NewName " + PowerShell.Quote(r.Name)) + " -Force -PassThru -ErrorAction Stop\n");
+                s.Append("$result = Add-Computer -DomainName " + PowerShell.Quote(joinDomain) + " -Credential $credential -Force -PassThru -ErrorAction Stop\n");
             else
                 s.Append("$result = Rename-Computer -NewName " + PowerShell.Quote(r.Name) + (state.PartOfDomain ? " -DomainCredential $credential" : "") + " -Force -PassThru -ErrorAction Stop\n");
             s.Append("if (-not $result.HasSucceeded) { throw 'Windows не подтвердила изменение. Перезагрузите компьютер и проверьте состояние.' }\n");
             PowerShell.Run(s.ToString(), needsDomain ? new[] { r.DomainUser, r.DomainPassword } : null, false);
+            KeepJoinPlan(r);
             return true;
         }
 

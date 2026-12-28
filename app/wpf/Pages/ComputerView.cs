@@ -10,9 +10,11 @@ namespace CompInfo.Wpf
     // «Имя компьютера» and «Домен» (ComputerPage of SystemPages.cs on WinForms).
     // Joining first sets a free office address from the database and gives the domain name prefix; leaving needs only
     // a local administrator, gives back the internet name prefix and turns the network back to DHCP.
+    // Windows takes a new name only with a restart, so a join that changes the name is made in two steps: the rename and the
+    // restart, as on «Имя компьютера», then the program opens here by itself with the form filled (ComputerState.NextJoin).
     // The page opens and is filled without administrator rights; after «Применить» and the confirmation the program starts
     // again with them on this section and hands the whole form over (AdminHandoff), the new copy goes on by itself.
-    // The change itself is ComputerChange of SystemChanges.cs, the same Windows PowerShell commands as the console version.
+    // The change itself is ComputerChange of SystemChanges.cs, Windows PowerShell commands.
     public class ComputerView : ScrollViewer, ISection, Resumable
     {
         // Starts the program again with administrator rights on a section, handing over a form (null: none).
@@ -232,6 +234,7 @@ namespace CompInfo.Wpf
                     bool saved = false;
                     string note = await Task.Run(() => RecordUpdate.Save(null, out saved));
                     status.Show(saved ? Severity.Success : Severity.Warning, Glyph.Check, L.T("Изменение после перезагрузки подтверждено.") + "\r\n" + note);
+                    handoff = resumed;   // the join handed over after the restart goes on
                     Refresh(false);
                     return;
                 }
@@ -246,7 +249,9 @@ namespace CompInfo.Wpf
                 });
                 return;
             }
-            if (s.HasUnfinishedChange)
+            // Renamed for the domain and restarted: the join goes on. The copy with administrator rights clears the receipt.
+            JsonObject next = domainMode ? s.NextJoin : null;
+            if (s.HasUnfinishedChange && next == null)
             {
                 state.Show(Severity.Warning, Glyph.Warning, s.Receipt != null && s.RebootedSinceReceipt
                     ? L.T("После перезагрузки нужно проверить результат предыдущего изменения: для этого нужны права администратора.")
@@ -264,8 +269,19 @@ namespace CompInfo.Wpf
                 return;
             }
             state.Clear();
+            if (verify) status.Clear();   // otherwise it holds the result of the change just made
             await BuildEditor(s);
-            if (resumed != null && resumed.Text("page") == key && resumed.Text("operation") == operation) Fill(resumed);
+            if (resumed != null && resumed.Text("page") == key && resumed.Text("operation") == operation)
+            {
+                Fill(resumed);
+                if (apply.IsEnabled) Apply(true);
+            }
+            else if (next != null && operation == "Join")
+            {
+                Fill(next);
+                state.Show(Severity.Info, Glyph.Domain, L.T("Шаг 2 из 2. Компьютер переименован в ") + s.Name + L.T(", осталось ввести его в домен ") + JoinDomain +
+                    L.T(". Проверьте данные и нажмите кнопку ввода внизу."));
+            }
         }
 
         async Task BuildEditor(ComputerState s)
@@ -287,7 +303,6 @@ namespace CompInfo.Wpf
             apply.ToolTip = "Ctrl+Enter";
             UpdateRows();
             editor.Visibility = Visibility.Visible;
-            status.Clear();
 
             string ip = null;
             if (operation == "Join") await LoadJoinData();
@@ -375,8 +390,6 @@ namespace CompInfo.Wpf
             form.Show(localAccount, leave);
             form.Show(dhcpOnLeave, leave && staticAdapters.Count > 0);
             form.Show(dhcpOnJoin, Closed);
-            bool needsDomain = join || (operation == "Rename" && current != null && current.PartOfDomain);
-            form.Show(domainAccount, needsDomain);
             UpdatePreview();
         }
 
@@ -621,12 +634,14 @@ namespace CompInfo.Wpf
         void UpdatePreview()
         {
             if (operation == null) return;
+            // the rename before a join does not contact the domain
+            form.Show(domainAccount, (operation == "Join" && !RenamesFirst) || (operation == "Rename" && current != null && current.PartOfDomain));
             string issue = null;
             if (Renames)
             {
                 string name = FullName;
                 issue = ComputerNaming.Issue(name, Prefix, policy);
-                preview.Text = name + (issue != null ? "   — " + issue : "");
+                preview.Text = name + (issue != null ? "   — " + issue : RenamesFirst ? L.T("   — сначала переименование и перезагрузка, затем ввод в домен") : "");
                 preview.SetResourceReference(TextBlock.ForegroundProperty, issue != null ? "Bad" : "Accent");
             }
             bool hostOk = Host >= hostMin && Host <= hostMax;
@@ -670,7 +685,19 @@ namespace CompInfo.Wpf
             return o;
         }
 
-        // Puts the handed-over form back and goes on with the change without asking again.
+        // What to go on with after the restart: the choices for the join, without accounts and passwords.
+        JsonObject JoinPlan()
+        {
+            JsonObject form = FormData(), plan = new JsonObject();
+            plan["name"] = FullName;
+            foreach (string field in new[] { "domain", "designation", "adapter", "office", "segment", "host" }) plan[field] = form[field];
+            return plan;
+        }
+
+        // Joining under a new name: the rename and the restart come first.
+        bool RenamesFirst { get { return operation == "Join" && current != null && !string.Equals(current.Name, FullName, StringComparison.OrdinalIgnoreCase); } }
+
+        // Puts a handed-over or remembered form back.
         void Fill(JsonObject o)
         {
             filling = true;
@@ -685,8 +712,10 @@ namespace CompInfo.Wpf
             if (o["renameOnLeave"] is bool) renameOnLeave.IsChecked = (bool)o["renameOnLeave"];
             if (o["dhcpOnLeave"] is bool) dhcpOnLeave.IsChecked = (bool)o["dhcpOnLeave"];
             designation.Text = o.Text("designation") ?? "";
-            localAccount.Set(o.Text("localUser"), o.Text("localPassword"));
-            domainAccount.Set(o.Text("domainUser"), o.Text("domainPassword"));
+            // the form remembered for after the restart has no accounts
+            if (o.Text("localUser") != null) localAccount.Set(o.Text("localUser"), o.Text("localPassword"));
+            if (o.Text("domainUser") != null) domainAccount.Set(o.Text("domainUser"), o.Text("domainPassword"));
+            else { accountDomain = null; LoadAccount(); }
             filling = false;
             designationEdited = true;
             if (operation == "Join" && !Closed && !profiles.Missing)
@@ -710,14 +739,15 @@ namespace CompInfo.Wpf
                 }
             }
             UpdateRows();
-            if (apply.IsEnabled) Apply(true);
         }
 
         async void Apply(bool confirmed)
         {
             ComputerState s = current;
             Window owner = Window.GetWindow(this);
-            bool needsDomain = operation == "Join" || (operation == "Rename" && s.PartOfDomain);
+            bool renameFirst = RenamesFirst;
+            string change = renameFirst ? "Rename" : operation;
+            bool needsDomain = change == "Join" || (change == "Rename" && s.PartOfDomain);
             // a password not typed yet: the dialog of Windows now
             if (operation == "Leave" && (!localAccount.HasPassword || localAccount.User.Length == 0) && !localAccount.Ask()) return;
             if (needsDomain && (!domainAccount.HasPassword || domainAccount.User.Length == 0) && !domainAccount.Ask()) return;
@@ -726,18 +756,19 @@ namespace CompInfo.Wpf
             if (needsDomain) DomainAccount.Save(AccountDomain, domainAccount.User);
             var r = new ComputerChange.Request
             {
-                Operation = operation,
+                Operation = change,
                 Name = operation == "Leave" && renameOnLeave.IsChecked != true ? s.Name : FullName,
-                Domain = operation == "Join" ? JoinDomain : null,
+                Domain = change == "Join" ? JoinDomain : null,
                 LocalUser = localAccount.User, LocalPassword = localAccount.Password ?? "",
                 DomainUser = domainAccount.User, DomainPassword = domainAccount.Password ?? "",
-                Network = NetworkPlan(),
+                Network = renameFirst ? null : NetworkPlan(),
+                JoinAfterRestart = renameFirst ? JoinPlan() : null,
             };
-            if ((operation == "Leave" && dhcpOnLeave.IsChecked == true) || Closed) r.DhcpAdapters = new List<Adapter>(staticAdapters);
-            string targetDomain = operation == "Join" ? JoinDomain : operation == "Leave" ? policy.WorkgroupName : s.Domain;
+            if ((operation == "Leave" && dhcpOnLeave.IsChecked == true) || (Closed && !renameFirst)) r.DhcpAdapters = new List<Adapter>(staticAdapters);
+            string targetDomain = change == "Join" ? JoinDomain : operation == "Leave" ? policy.WorkgroupName : s.Domain;
             if (!confirmed)
             {
-                string action = operation == "Rename" ? L.T("Переименование") : operation == "Join" ? L.T("Ввод в домен") : L.T("Вывод из домена");
+                string action = renameFirst ? L.T("Ввод в домен, шаг 1 из 2: переименование") : operation == "Rename" ? L.T("Переименование") : operation == "Join" ? L.T("Ввод в домен") : L.T("Вывод из домена");
                 string question = action + L.T("\n\nИмя: ") + s.Name + " → " + r.Name + L.T("\nДомен / рабочая группа: ") + s.Domain + " → " + targetDomain;
                 if (r.Network != null)
                 {
@@ -746,7 +777,7 @@ namespace CompInfo.Wpf
                         (r.Network.Dns.Count > 0 ? ", DNS " + string.Join(", ", r.Network.Dns) : "") +
                         (addressOwner != null ? L.T("\nВнимание: в базе этот адрес у ") + addressOwner + "." : "");
                 }
-                else if (Closed && r.DhcpAdapters.Count == 0) question += L.T("\nСеть: уже по DHCP, адрес выдаёт DHCP закрытой сети");
+                else if (Closed && !renameFirst && r.DhcpAdapters.Count == 0) question += L.T("\nСеть: уже по DHCP, адрес выдаёт DHCP закрытой сети");
                 if (r.DhcpAdapters.Count > 0)
                 {
                     var names = new List<string>();
@@ -754,7 +785,8 @@ namespace CompInfo.Wpf
                     question += L.T("\nСеть: ") + string.Join(", ", names) + L.T(" → автоматически (DHCP)");
                 }
                 if (operation == "Leave") question += L.T("\n\nДоменная учётная запись не нужна: объект компьютера в домене останется как есть.");
-                question += L.T("\n\nПотребуется перезагрузка. Новое состояние будет проверено при следующем открытии раздела.");
+                if (renameFirst) question += L.T("\n\nWindows примет новое имя только после перезагрузки. После неё войдите в Windows: программа откроется сама и продолжит ввод в домен ") + JoinDomain + ".";
+                else question += L.T("\n\nПотребуется перезагрузка. Новое состояние будет проверено при следующем открытии раздела.");
                 if (!Dialog.Ask(owner, question, L.T("Применить изменения"), L.T("Назад"), Severity.Warning, Title)) return;
             }
 
@@ -783,15 +815,21 @@ namespace CompInfo.Wpf
                 if (r.Operation != "Rename") { expected.PartOfDomain = r.Operation == "Join"; expected.Domain = targetDomain; }
                 if (r.Network != null) { expected.SetIp = true; expected.Ip = r.Network.Ip; }
                 if (r.DhcpAdapters.Count > 0) expected.OldIps = new List<string>(staticIps);
+                bool reopens = renameFirst && RunAfterRestart.Set(key);
                 bool saved = false;
                 string note = await Task.Run(() => RecordUpdate.Save(expected, out saved));
                 if (!saved) r.Warnings.Add(note);
                 status.Show(r.Warnings.Count > 0 ? Severity.Warning : Severity.Success, r.Warnings.Count > 0 ? Glyph.Warning : Glyph.Check,
                     L.T("Windows подтвердила команду. Ожидаемое имя: ") + r.Name + L.T("; домен / группа: ") + targetDomain +
                     (r.Network != null ? L.T("; адрес ") + r.Network.Ip : "") +
-                    L.T(".\r\nПосле перезагрузки откройте этот раздел для проверки: запись в базе обновится ещё раз уже по факту.") +
+                    (!renameFirst ? L.T(".\r\nПосле перезагрузки откройте этот раздел для проверки: запись в базе обновится ещё раз уже по факту.")
+                        : reopens ? L.T(".\r\nПосле перезагрузки программа откроется сама и продолжит ввод в домен.")
+                        : L.T(".\r\nПосле перезагрузки откройте раздел «Домен», чтобы продолжить ввод в домен.")) +
                     (saved ? "\r\n" + note : "") + (r.Warnings.Count > 0 ? "\r\n" + string.Join("\r\n", r.Warnings) : ""));
-                if (Dialog.Ask(owner, L.T("Для завершения нужна перезагрузка компьютера."), L.T("Перезагрузить сейчас"), L.T("Позже"), Severity.Info, Title)) RestartComputer();
+                string restart = !renameFirst ? L.T("Для завершения нужна перезагрузка компьютера.")
+                    : reopens ? L.T("Для продолжения нужна перезагрузка компьютера. После неё программа откроется сама и продолжит ввод в домен.")
+                    : L.T("Для продолжения нужна перезагрузка компьютера. После неё откройте в программе раздел «Домен».");
+                if (Dialog.Ask(owner, restart, L.T("Перезагрузить сейчас"), L.T("Позже"), Severity.Info, Title)) RestartComputer();
             }
             catch (Exception e)
             {

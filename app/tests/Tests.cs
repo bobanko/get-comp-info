@@ -44,6 +44,7 @@ namespace CompInfo
             Run("search in any alphabet", LooseSearchMatches);
             Run("cloud state", CloudStateFile);
             Run("computer names match PowerShell", ComputerNames);
+            Run("a join goes on after the rename", JoinAfterRename);
             Run("trigger words", TriggerWordList);
             Run("trigger words from the cloud", TriggerWordsFromCloud);
             Run("security document scan", SecurityDocumentScan);
@@ -463,6 +464,31 @@ namespace CompInfo
             r.Id = "id-a";
             Check(back.StatusOf(r) == CloudState.Missing, "ids are case-sensitive");
             Directory.Delete(dir, true);
+        }
+
+        // «Домен» under a new name: the rename and the restart first, then the join with the remembered form.
+        static void JoinAfterRename()
+        {
+            JsonObject plan = Json.ParseObject("{\"name\":\"FR-042-BOB\",\"domain\":\"gu.gvardia.mvs\",\"host\":131}");
+            ComputerState s = new ComputerState { Name = "IF-042-BOB", Domain = "WORKGROUP", Boot = "1", PendingName = "FR-042-BOB", JoinPlan = plan };
+            s.Receipt = new Dictionary<string, string> { { "Boot", "1" }, { "Operation", "Rename" }, { "Name", "FR-042-BOB" }, { "Domain", "WORKGROUP" }, { "PartOfDomain", "0" } };
+            Check(s.NextJoin == null && s.HasUnfinishedChange, "no join before the restart");
+            s.Boot = "2"; s.PendingName = null;
+            Check(s.NextJoin == null, "restarted, but the name did not change");
+            s.Name = "fr-042-bob";
+            Check(s.NextJoin == plan, "renamed and restarted: the join goes on");
+            s.PendingDomain = true;
+            Check(s.NextJoin == null, "a domain change is waiting");
+            s.PendingDomain = false; s.Receipt["PartOfDomain"] = "1";
+            Check(s.NextJoin == null, "an unconfirmed join is not repeated by itself");
+            s.Receipt = null;
+            Check(s.NextJoin == plan, "the receipt is already cleared");
+            s.PartOfDomain = true;
+            Check(s.NextJoin == null, "already in a domain");
+            Check(RunAfterRestart.Command(@"E:\my tools\comp-info.exe", "domain") == "\"E:\\my tools\\comp-info.exe\" --page domain", "command after the restart");
+            using (System.Security.Principal.WindowsIdentity me = System.Security.Principal.WindowsIdentity.GetCurrent())
+                if (Environment.UserInteractive && Environment.GetEnvironmentVariable("CI") == null)
+                    Check(RunAfterRestart.SessionUserSid() == me.User.Value, "the user signed in to Windows");
         }
 
         // Expected values were printed by computer-management.ps1 of the former console version (ConvertTo-ComputerDesignation and friends).
