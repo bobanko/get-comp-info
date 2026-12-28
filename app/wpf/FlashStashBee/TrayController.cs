@@ -50,7 +50,7 @@ namespace CompInfo.Wpf
         SettingsWindow settingsWindow;
 
         // Letters and serials of USB disks (BusType=7); cached for a few seconds to avoid hitting WMI too often.
-        Dictionary<string, string> usbInfoCache;
+        Dictionary<string, UsbDisk> usbInfoCache;
         DateTime usbInfoAt = DateTime.MinValue;
 
         public TrayController(IniSettings settings) { this.settings = settings; }
@@ -253,12 +253,18 @@ namespace CompInfo.Wpf
             CancelExcluded();
         }
 
+        // By the whole serial or, in entries made by older versions, the cut one.
+        bool IsExcluded(DriveRow d)
+        {
+            return d.Serial.Length > 0 && (excluded.Contains(d.Serial) || excluded.Contains(d.CutSerial));
+        }
+
         // Stop a running copy of a blacklisted flash drive: one just added to the list, or one whose serial
         // became known only after its copy had started.
         void CancelExcluded()
         {
             foreach (DriveRow d in present)
-                if (d.Serial.Length > 0 && excluded.Contains(d.Serial) && jobs.ContainsKey(d.Letter))
+                if (IsExcluded(d) && jobs.ContainsKey(d.Letter))
                 {
                     jobs[d.Letter].Cancel();
                     jobs.Remove(d.Letter);
@@ -283,7 +289,7 @@ namespace CompInfo.Wpf
 
         struct DriveRow
         {
-            public string Letter, Root, Label, Serial, Signature;
+            public string Letter, Root, Label, Serial, CutSerial, Signature;
             public long Used;
         }
 
@@ -292,7 +298,7 @@ namespace CompInfo.Wpf
         List<DriveRow> Scan(HashSet<string> known)
         {
             var list = new List<DriveRow>();
-            Dictionary<string, string> usb = null;
+            Dictionary<string, UsbDisk> usb = null;
             bool refreshed = false;
             foreach (DriveInfo d in DriveInfo.GetDrives())
             {
@@ -306,8 +312,8 @@ namespace CompInfo.Wpf
                 if (usb == null) usb = UsbInfo(false);
                 // A letter the cached map does not know (or knows without a serial) is a fresh insertion:
                 // the cache was made before it, so ask WMI again instead of waiting out the cache interval.
-                string cached;
-                if (!refreshed && !known.Contains(letter) && (!usb.TryGetValue(letter, out cached) || string.IsNullOrEmpty(cached)))
+                UsbDisk cached;
+                if (!refreshed && !known.Contains(letter) && (!usb.TryGetValue(letter, out cached) || string.IsNullOrEmpty(cached.Serial)))
                 {
                     usb = UsbInfo(true);
                     refreshed = true;
@@ -319,8 +325,10 @@ namespace CompInfo.Wpf
                 string label = "";
                 try { label = d.VolumeLabel ?? ""; } catch (Exception) { }
                 row.Label = label;
-                string serial;
-                row.Serial = usb.TryGetValue(letter, out serial) ? (serial ?? "") : "";
+                UsbDisk disk;
+                usb.TryGetValue(letter, out disk);
+                row.Serial = disk != null ? disk.Serial ?? "" : "";
+                row.CutSerial = disk != null ? disk.InstanceSerial ?? "" : "";
                 long total = 0, free = 0;
                 try { total = d.TotalSize; free = d.TotalFreeSpace; } catch (Exception) { }
                 row.Used = total - free;
@@ -332,11 +340,11 @@ namespace CompInfo.Wpf
             return list;
         }
 
-        // Letter -> serial for USB disks (core, BusType=7). The serial may be empty.
-        Dictionary<string, string> UsbInfo(bool fresh)
+        // Letter -> USB disk (core, BusType=7). Its serial may be empty.
+        Dictionary<string, UsbDisk> UsbInfo(bool fresh)
         {
             if (!fresh && usbInfoCache != null && (DateTime.Now - usbInfoAt).TotalSeconds < 4) return usbInfoCache;
-            usbInfoCache = FlashDrives.UsbSerials();
+            usbInfoCache = FlashDrives.UsbDisks();
             usbInfoAt = DateTime.Now;
             return usbInfoCache;
         }
@@ -389,7 +397,7 @@ namespace CompInfo.Wpf
             {
                 current[d.Letter] = d.Signature;
                 if (paused) continue;
-                if (d.Serial.Length > 0 && excluded.Contains(d.Serial)) continue;   // blacklist
+                if (IsExcluded(d)) continue;   // blacklist
                 bool isNew = !seen.ContainsKey(d.Letter) || seen[d.Letter] != d.Signature;
                 if (!isNew || jobs.ContainsKey(d.Letter)) continue;
                 if (WaitingForSerial(d))
@@ -419,8 +427,8 @@ namespace CompInfo.Wpf
 
         void StartCopy(DriveRow d)
         {
-            string dest = Path.Combine(opts.BaseDir, FolderName(d));
-            var job = new CopyJob(d.Root, dest, DisplayLabel(d), opts);
+            string dest = Path.Combine(opts.BaseDir, FlashDrives.Renamed(opts.BaseDir, FolderName(d, d.CutSerial), FolderName(d, UsbDisk.ShortSerial(d.Serial))));
+            var job = new CopyJob(d.Root, dest, DisplayLabel(d), d.Serial, opts);
             // React the moment the copy ends (not on the next poll tick), so the icon stops blinking at once.
             job.Finished += delegate
             {
@@ -448,10 +456,10 @@ namespace CompInfo.Wpf
 
         // This flash drive's folder: the same one across insertions (keyed by serial), so backups are not duplicated.
         // Without a serial — by the volume label and size.
-        static string FolderName(DriveRow d)
+        static string FolderName(DriveRow d, string serial)
         {
             string label = string.IsNullOrWhiteSpace(d.Label) ? "USB-" + d.Letter : d.Label;
-            string tag = d.Serial.Length > 0 ? d.Serial : "vol";
+            string tag = serial.Length > 0 ? serial : "vol";
             return Sanitize(label) + " [" + Sanitize(tag) + "]";
         }
 

@@ -307,6 +307,12 @@ namespace CompInfo
             Check(UsbDisk.SerialFromDeviceId(@"USBSTOR\DISK&VEN_KINGSTON&PROD_DT&REV_PMAP\408D5C1EB2F1E12039CF0A27&0") == "408D5C1EB2F1E12039CF0A27", "serial with LUN");
             Check(UsbDisk.SerialFromDeviceId(@"SCSI\DISK&VEN_NVME\5&1") == "", "not a USB disk");
             Check(UsbDisk.FullSerial(UsbDisk.SerialFromDeviceId(@"USBSTOR\DISK&VEN_SANDISK&PROD_ULTRA&REV_1.00\04012BDECE3BEC11BAFC81AF70BBDE5BA077B1757C0948D39789700C292CF24"), @"USB\VID_0781&PID_558A\04012bdece3bec11bafc81af70bbde5ba077b1757c0948d39789700c292cf2483143000000000000000000001348e614000675188a55810769b2057b") == "04012BDECE3BEC11BAFC81AF70BBDE5BA077B1757C0948D39789700C292CF2483143000000000000000000001348E614000675188A55810769B2057B", "a long serial cut by Windows comes from the parent");
+            string longSerial = new string('A', 70);
+            Check(UsbDisk.ShortSerial("408D5C1EB2F1E12039CF0A27") == "408D5C1EB2F1E12039CF0A27" && UsbDisk.ShortSerial("") == "", "an ordinary serial stays in the folder name");
+            Check(System.Text.RegularExpressions.Regex.IsMatch(UsbDisk.ShortSerial(longSerial), "^AAAAAAAA-[0-9A-F]{8}$") && UsbDisk.ShortSerial(longSerial) == UsbDisk.ShortSerial(longSerial.ToLowerInvariant()).ToUpperInvariant() &&
+                UsbDisk.ShortSerial(longSerial) != UsbDisk.ShortSerial(longSerial + "B"), "a long serial is shortened, another end gives another name");
+            UsbDisk cut = new UsbDisk { Serial = "ABCDEF", InstanceSerial = "ABCD" };
+            Check(cut.HasSerial("abcdef") && cut.HasSerial("ABCD") && !cut.HasSerial("ABC") && !cut.HasSerial("") && !new UsbDisk { Serial = "", InstanceSerial = "" }.HasSerial(""), "a drive by its whole or cut serial");
             Check(UsbDisk.FullSerial("ABC", @"USB\ROOT_HUB30\4&1&0&0") == "ABC", "another parent leaves the serial");
             Check(UsbDisk.FullSerial("", @"USB\VID_0781&PID_558A\04012bdece3bec11bafc81af70bbde5ba077b1757c0948d39789700c292cf2483143000000000000000000001348e614000675188a55810769b2057b") == "", "no serial stays none");
         }

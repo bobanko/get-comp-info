@@ -13,6 +13,7 @@ namespace CompInfo.Wpf
     public class CopyJob
     {
         readonly string sourceRoot;   // the volume root, e.g. "E:\"
+        readonly string serial;       // the whole USB serial, for the log; may be empty
         readonly string destFolder;   // this flash drive's folder (the same one across insertions)
         readonly string[] extensions; // extension filter or null
         readonly bool excludeExt;     // true: the filter lists what NOT to copy
@@ -39,11 +40,12 @@ namespace CompInfo.Wpf
         const string StubSuffix = " (пропущен).txt";
         const string LogName = "_журнал.txt";
 
-        public CopyJob(string sourceRoot, string destFolder, string label, ArchiveOptions opts)
+        public CopyJob(string sourceRoot, string destFolder, string label, string serial, ArchiveOptions opts)
         {
             this.sourceRoot = sourceRoot;
             this.destFolder = destFolder;
             this.Label = label;
+            this.serial = serial ?? "";
             this.extensions = opts.Extensions;
             this.excludeExt = opts.ExtensionsExclude;
             this.maxFileBytes = opts.MaxFileBytes;
@@ -217,7 +219,11 @@ namespace CompInfo.Wpf
                     (Stubbed > 0 ? ", пустышек: " + Stubbed : "") +
                     (Skipped > 0 ? ", без изменений: " + Skipped : "") +
                     Environment.NewLine;
-                File.AppendAllText(Path.Combine(destFolder, LogName), line, new UTF8Encoding(false));
+                // the folder name may have only a part of the serial (UsbDisk.ShortSerial)
+                string log = Path.Combine(destFolder, LogName);
+                if (serial.Length > 0 && !(File.Exists(log) && File.ReadAllText(log).Contains(serial)))
+                    line = "Серийный номер: " + serial + Environment.NewLine + line;
+                File.AppendAllText(log, line, new UTF8Encoding(false));
             }
             catch (Exception) { }
         }

@@ -243,8 +243,23 @@ namespace CompInfo
         public string Name;
         public long Size;
         public string Serial;
-        // The serial as USBSTOR has it, cut if long. FlashStashBee names its folders and keeps its blacklist by it.
+        // The serial as USBSTOR has it, cut if long. Older FlashStashBee named its folders and kept its blacklist by it.
         public string InstanceSerial;
+
+        // For the name of a backup folder: a long serial as its start and a hash of the whole, "04012BDE-7F3A91C2".
+        public static string ShortSerial(string serial)
+        {
+            if (serial == null || serial.Length <= 24) return serial ?? "";
+            using (System.Security.Cryptography.SHA256 sha = System.Security.Cryptography.SHA256.Create())
+                return serial.Substring(0, 8) + "-" + BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(serial.ToUpperInvariant())), 0, 4).Replace("-", "");
+        }
+
+        // This disk is meant by a serial written down earlier: the whole one or the cut one.
+        public bool HasSerial(string serial)
+        {
+            return !string.IsNullOrEmpty(serial) && (string.Equals(serial, Serial, StringComparison.OrdinalIgnoreCase) || string.Equals(serial, InstanceSerial, StringComparison.OrdinalIgnoreCase));
+        }
+
         public string VolumeName;
         public string DriveLetters;
 

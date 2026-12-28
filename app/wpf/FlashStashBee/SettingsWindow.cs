@@ -187,7 +187,7 @@ namespace CompInfo.Wpf
                 foreach (string serial in serials)
                 {
                     string s = serial;
-                    FlashDrive known = present.Find(d => string.Equals(d.Serial, s, StringComparison.OrdinalIgnoreCase));
+                    FlashDrive known = present.Find(d => d.Is(s));
                     var row = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 2, 0, 2) };
                     var del = new Button { Padding = new Thickness(8, 3, 8, 3), ToolTip = L.T("Убрать из списка") };
                     del.Content = Glyph.Block(Glyph.Cross, 11, null);
@@ -205,14 +205,15 @@ namespace CompInfo.Wpf
                     {
                         Text = known != null ? known.Display + " — " + s : s,
                         VerticalAlignment = VerticalAlignment.Center,
-                        TextTrimming = TextTrimming.CharacterEllipsis
+                        TextTrimming = TextTrimming.CharacterEllipsis,
+                        ToolTip = s
                     });
                     list.Children.Add(row);
                 }
 
                 combo.Items.Clear();
                 foreach (FlashDrive d in present)
-                    if (d.Serial.Length > 0 && !serials.Exists(x => string.Equals(x, d.Serial, StringComparison.OrdinalIgnoreCase)))
+                    if (d.Serial.Length > 0 && !serials.Exists(d.Is))
                         combo.Items.Add(new ComboBoxItem { Content = d.Display + " — " + d.Serial, Tag = d.Serial });
                 bool any = combo.Items.Count > 0;
                 if (!any) combo.Items.Add(new ComboBoxItem { Content = L.T("Нет вставленных флешек с серийником") });
