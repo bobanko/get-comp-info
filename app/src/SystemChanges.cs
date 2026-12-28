@@ -215,10 +215,14 @@ namespace CompInfo
         public string WorkgroupName = "WORKGROUP";
         public string InternetPrefix = "IF";
         public string DomainPrefix = "FR";
-        // Remote access to СЕД/MIA over the internet: the address and the gateway are not touched, but WiFi gets public DNS
-        // servers, so that the provider cannot filter the names (the network manual of the organization).
-        public string RemotePrefix = "ENH";
+        // Remote access to СЕД/MIA: a computer of the domain that reaches the local network by VPN over the internet. It joins
+        // in the local network, with an address of an office; before it goes to its user the static addresses are dropped
+        // and WiFi gets public DNS servers, so that the provider cannot filter the names (the network manual).
+        public string RemotePrefix = "EHN";
         public string[] RemoteDns = { "1.1.1.1", "8.8.8.8" };
+
+        // Names a member of the domain may have.
+        public bool ForDomain(string prefix) { return prefix == DomainPrefix || prefix == RemotePrefix; }
 
         // The network type of a name; the internet when it has none of the prefixes.
         public string PrefixOf(string name)
@@ -580,6 +584,7 @@ namespace CompInfo
             public string LocalUser, LocalPassword;
             public NetworkPlan Network;   // Join: static address to set first, or null to keep the network as it is
             // Adapters to switch to DHCP: after leaving, or before joining the closed network (whose DHCP gives the address)
+            // or when a computer for the remote access is made ready for its user
             public List<Adapter> DhcpAdapters = new List<Adapter>();
             public List<Adapter> RemoteDnsAdapters = new List<Adapter>();   // Rename for the remote access: they get ComputerPolicy.RemoteDns
             public JsonObject JoinAfterRestart;   // Rename: the first step of a join, its form for after the restart
@@ -610,20 +615,17 @@ namespace CompInfo
             if (r.Operation == "Join" && joinDomain == null) throw new InvalidOperationException(L.T("Неизвестный домен: ") + r.Domain);
             if (joinDomain != null && p.IsClosed(joinDomain) && r.Network != null)
                 throw new InvalidOperationException(L.T("В закрытой сети адрес выдаёт DHCP: статический адрес не назначается."));
-            if (r.Operation == "Rename" && state.PartOfDomain && prefix != p.DomainPrefix)
+            if (r.Operation == "Rename" && state.PartOfDomain && !p.ForDomain(prefix))
                 throw new InvalidOperationException(L.T("Сначала выведите компьютер из домена, затем назначайте имя интернет-сети."));
-            // Before the rename: if it fails, nothing is renamed and the change can be made again. Also under an unchanged name.
-            if (r.Operation == "Rename" && prefix == p.RemotePrefix)
-                foreach (Adapter a in r.RemoteDnsAdapters)
-                {
-                    r.Progress(L.T("Настройка DNS: ") + a.Name + "…");
-                    PowerShell.Run(LanSetup.DnsScript(a.Index, p.RemoteDns), null, false);
-                }
-            if (r.Operation == "Rename" && string.Equals(state.Name, r.Name, StringComparison.OrdinalIgnoreCase)) return false;
+            if (r.Operation == "Rename" && string.Equals(state.Name, r.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                SetRemoteNetwork(r, p);
+                return false;
+            }
             if (r.Operation == "Join")
             {
                 if (state.PartOfDomain) throw new InvalidOperationException(L.T("Компьютер уже состоит в домене."));
-                if (prefix != p.DomainPrefix) throw new InvalidOperationException(L.T("Для домена требуется префикс доменной сети."));
+                if (!p.ForDomain(prefix)) throw new InvalidOperationException(L.T("Для домена требуется префикс доменной сети."));
                 // Windows takes a new name only with a restart, so the rename comes first, as a change of its own.
                 if (!string.Equals(state.Name, r.Name, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException(L.T("Сначала переименуйте компьютер и перезагрузите его, затем вводите в домен."));
@@ -673,6 +675,7 @@ namespace CompInfo
             s.Append("if (-not $result.HasSucceeded) { throw 'Windows не подтвердила изменение. Перезагрузите компьютер и проверьте состояние.' }\n");
             PowerShell.Run(s.ToString(), needsDomain ? new[] { r.DomainUser, r.DomainPassword } : null, false);
             KeepJoinPlan(r);
+            if (r.Operation == "Rename") SetRemoteNetwork(r, p);   // last: the rename needs the domain, and so the local network
             return true;
         }
 
@@ -732,6 +735,19 @@ namespace CompInfo
                 r.Progress(L.T("Автоматическая настройка сети (DHCP): ") + a.Name + "…");
                 try { PowerShell.Run(LanSetup.Script(a.Index, true, null, 0, null, null), null, false); }
                 catch (Exception e) { r.Warnings.Add(L.T("Адаптер «") + a.Name + L.T("» не переключён на DHCP: ") + e.Message); }
+            }
+        }
+
+        // The computer goes over to WiFi and VPN: no static address or gateway, public DNS on WiFi. DHCP first, it resets the DNS.
+        // The name may have changed already, so a failure here is a warning; the page can be applied again.
+        static void SetRemoteNetwork(Request r, ComputerPolicy p)
+        {
+            SwitchToDhcp(r);
+            foreach (Adapter a in r.RemoteDnsAdapters)
+            {
+                r.Progress(L.T("Настройка DNS: ") + a.Name + "…");
+                try { PowerShell.Run(LanSetup.DnsScript(a.Index, p.RemoteDns), null, false); }
+                catch (Exception e) { r.Warnings.Add(e.Message); }
             }
         }
 

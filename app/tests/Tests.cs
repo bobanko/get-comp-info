@@ -508,9 +508,10 @@ namespace CompInfo
             Check(ComputerNaming.Suggested("DESKTOP-ABC", "FR", p, null, null) == "FR-042-PC", "suggested: fallback");
             Check(ComputerNaming.Suggested("XX-042-VERYLONGNAMEHERE", "IF", p, null, null) == "IF-042-VERYLONG", "suggested: cut to 15");
             Check(ComputerNaming.Suggested("DESKTOP", "IF", p, "---", null) == "IF-042-PC", "suggested: only hyphens");
-            Check(ComputerNaming.Suggested("IF-042-PETRENKO", "ENH", p, null, null) == "ENH-042-PETRENK", "suggested: remote access, one letter less");
-            Check(ComputerNaming.Issue("ENH-042-IVANOV", "ENH", p) == null && ComputerNaming.Issue("ENH-042-PETRENKO", "ENH", p) != null && ComputerNaming.MatchesPolicy("ENH-042-IVANOV"), "remote access name");
-            Check(p.PrefixOf("ENH-042-A") == "ENH" && p.PrefixOf("fr-042-A") == "FR" && p.PrefixOf("IF-042-A") == "IF" && p.PrefixOf("DESKTOP-A") == "IF", "network type of a name");
+            Check(ComputerNaming.Suggested("IF-042-PETRENKO", "EHN", p, null, null) == "EHN-042-PETRENK", "suggested: remote access, one letter less");
+            Check(ComputerNaming.Issue("EHN-042-IVANOV", "EHN", p) == null && ComputerNaming.Issue("EHN-042-PETRENKO", "EHN", p) != null && ComputerNaming.MatchesPolicy("EHN-042-IVANOV"), "remote access name");
+            Check(p.PrefixOf("EHN-042-A") == "EHN" && p.PrefixOf("fr-042-A") == "FR" && p.PrefixOf("IF-042-A") == "IF" && p.PrefixOf("DESKTOP-A") == "IF", "network type of a name");
+            Check(p.ForDomain("FR") && p.ForDomain("EHN") && !p.ForDomain("IF"), "names for the domain");
             string script = LanSetup.DnsScript(7, p.RemoteDns);
             Check(script.Contains("$index = 7; $dns = @('1.1.1.1', '8.8.8.8')") && !script.Contains("netsh") && !script.Contains("Gateway"), "remote access sets DNS alone");
             LanSetup.State wifi = new LanSetup.State { Dhcp = true, DnsManual = true, Dns = new List<string> { "1.1.1.1", "8.8.8.8" } };
