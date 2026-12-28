@@ -215,10 +215,10 @@ namespace CompInfo
         public string WorkgroupName = "WORKGROUP";
         public string InternetPrefix = "IF";
         public string DomainPrefix = "FR";
-        // Remote access to СЕД/MIA: a computer of the domain that reaches the local network by VPN over the internet. It joins
+        // ENH = E Nova Huta. Remote access to СЕД/MIA: a computer of the domain that reaches the local network by VPN over the internet. It joins
         // in the local network, with an address of an office; before it goes to its user the static addresses are dropped
         // and WiFi gets public DNS servers, so that the provider cannot filter the names (the network manual).
-        public string RemotePrefix = "EHN";
+        public string RemotePrefix = "ENH";
         public string[] RemoteDns = { "1.1.1.1", "8.8.8.8" };
 
         // Names a member of the domain may have.
