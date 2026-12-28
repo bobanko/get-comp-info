@@ -43,7 +43,7 @@ namespace CompInfo
             Run("collected record", CollectedRecord);
             Run("search in any alphabet", LooseSearchMatches);
             Run("cloud state", CloudStateFile);
-            Run("computer names match PowerShell", ComputerNames);
+            Run("computer names", ComputerNames);
             Run("a join goes on after the rename", JoinAfterRename);
             Run("a domain account refused by Windows", RefusedAccount);
             Run("trigger words", TriggerWordList);
@@ -519,11 +519,14 @@ namespace CompInfo
                     Check(RunAfterRestart.SessionUserSid() == me.User.Value, "the user signed in to Windows");
         }
 
-        // Expected values were printed by computer-management.ps1 of the former console version (ConvertTo-ComputerDesignation and friends).
+        // The spelling of names is that of zayavki-ngu (its Transliterations test).
         static void ComputerNames()
         {
-            string[][] designations = { new[] { "Иванов", "IVANOV" }, new[] { "отдел 5", "OTDEL-5" }, new[] { "Щукин-Їжак", "SHCHUKIN-YIZHAK" },
-                new[] { "ivanov", "IVANOV" }, new[] { "Ёлка Ґ", "ELKA-G" }, new[] { "Объём Шъ", "OBEM-SH" }, new[] { "Цех №3", "TSEKH-№3" } };
+            string[][] designations = { new[] { "отдел 5", "OTDEL-5" }, new[] { "ivanov", "IVANOV" }, new[] { "Іванов", "IVANOV" }, new[] { "Цех №3", "TSEKH-№3" },
+                new[] { "Згурський", "ZGHURSKYI" }, new[] { "ЗГУРСЬКИЙ", "ZGHURSKYI" }, new[] { "Їжакевич", "YIZHAKEVYCH" }, new[] { "Київська", "KYIVSKA" },
+                new[] { "Єнакієве", "YENAKIIEVE" }, new[] { "Юрій", "YURII" }, new[] { "Знам'янка", "ZNAMIANKA" }, new[] { "Знам’янка", "ZNAMIANKA" },
+                new[] { "Петро-Водкін Іван", "PETRO-VODKIN-IVAN" }, new[] { "Розгон", "ROZGHON" }, new[] { "Яблунівка", "YABLUNIVKA" }, new[] { "Марія", "MARIIA" },
+                new[] { "Гнатюк", "HNATIUK" }, new[] { "Щукін-Їжак", "SHCHUKIN-YIZHAK" }, new[] { "Ёлка Ґ", "ELKA-G" }, new[] { "Объём Шъ", "OBEM-SH" } };
             foreach (string[] d in designations) Check(ComputerNaming.Designation(d[0]) == d[1], "designation of " + d[0] + ": " + ComputerNaming.Designation(d[0]));
             ComputerPolicy p = new ComputerPolicy();
             Check(p.Domains.Count == 2 && p.Domains[0] == "gu.gvardia.mvs" && p.Domains[1] == "mosi.gvardia.mvs", "unit domains: main first");

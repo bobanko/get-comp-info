@@ -268,21 +268,37 @@ namespace CompInfo
     // Computer name and domain membership.
     public static class ComputerNaming
     {
-        const string Letters = "АБВГҐДЕЁЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ";
-        static readonly string[] Latin = { "A", "B", "V", "G", "G", "D", "E", "E", "YE", "ZH", "Z", "I", "I", "YI", "Y", "K", "L", "M", "N", "O", "P", "R", "S", "T", "U", "F", "KH", "TS", "CH", "SH", "SHCH", "", "Y", "", "E", "YU", "YA" };
+        // Ukrainian to Latin as the state service does it (dmsu.gov.ua/services/transliteration.html), the same rules as in
+        // the project zayavki-ngu (Transliteration.cs), so that a computer name and a login spell a surname alike. Applied one
+        // after another to every word in lower case; "^" means "at the start of the word".
+        static readonly string[,] Rules =
+        {
+            { "а", "a" }, { "б", "b" }, { "в", "v" }, { "зг", "zgh" }, { "г", "h" }, { "ґ", "g" }, { "д", "d" }, { "е", "e" },
+            { "^є", "ye" }, { "є", "ie" }, { "ж", "zh" }, { "з", "z" }, { "и", "y" }, { "і", "i" }, { "^ї", "yi" }, { "ї", "i" },
+            { "^й", "y" }, { "й", "i" }, { "к", "k" }, { "л", "l" }, { "м", "m" }, { "н", "n" }, { "о", "o" }, { "п", "p" },
+            { "р", "r" }, { "с", "s" }, { "т", "t" }, { "у", "u" }, { "ф", "f" }, { "х", "kh" }, { "ц", "ts" }, { "ч", "ch" },
+            { "ш", "sh" }, { "щ", "shch" }, { "ьо", "io" }, { "ьї", "ii" }, { "ь", "" }, { "^ю", "yu" }, { "ю", "iu" },
+            { "^я", "ya" }, { "я", "ia" }, { "’", "" }, { "'", "" }, { "`", "" }, { "ʼ", "" },
+            // Russian letters, which the service does not know
+            { "ё", "e" }, { "ъ", "" }, { "ы", "y" }, { "э", "e" },
+        };
 
         // Cyrillic to Latin, spaces to hyphens: "отдел 5" -> "OTDEL-5".
         public static string Designation(string text)
         {
-            StringBuilder sb = new StringBuilder();
-            foreach (char ch in (text ?? "").Trim().ToUpperInvariant())
+            string[] words = Regex.Split((text ?? "").Trim().ToLowerInvariant(), "([-_\\s])");   // the separators stay in the list
+            for (int w = 0; w < words.Length; w++)
             {
-                int i = Letters.IndexOf(ch);
-                if (i >= 0) sb.Append(Latin[i]);
-                else if (char.IsWhiteSpace(ch)) sb.Append('-');
-                else sb.Append(ch);
+                string word = words[w];
+                for (int i = 0; i < Rules.GetLength(0); i++)
+                {
+                    string from = Rules[i, 0], to = Rules[i, 1];
+                    if (from[0] != '^') word = word.Replace(from, to);
+                    else if (word.StartsWith(from.Substring(1), StringComparison.Ordinal)) word = to + word.Substring(from.Length - 1);
+                }
+                words[w] = word.Length == 1 && char.IsWhiteSpace(word[0]) ? "-" : word;
             }
-            return sb.ToString();
+            return string.Concat(words).ToUpperInvariant();
         }
 
         // Null when the name is valid, otherwise the reason.
