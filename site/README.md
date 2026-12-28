@@ -9,7 +9,7 @@
 - `src/index.html` и `src/<программа>/index.html` — исходники страниц с метками `{{SUPRAWEED_VERSION}}`, `{{HASHPOT_VERSION}}`, `{{HASHPOT_SIZE}}`, `{{TOOLBOX_VERSION}}`, `{{SUSPECTOR_VERSION}}`, `{{YOUSBEE_VERSION}}`, `{{YOUSBEE_SIZE}}`, `{{FLASHSTASHBEE_VERSION}}`, `{{FLASHSTASHBEE_SIZE}}`, `{{YEAR}}`.
 - `build.js` подставляет их и пишет страницы в `public/` (готовые страницы не в git):
   - SupraWeed и HashPot — версия из `..\..\SupraWeed\obj\Version.cs` (его пишет `build.bat` SupraWeed, версия у них общая); `..\..\SupraWeed\bin\HashPot.exe` копируется в `public/download/` (не в git), его размер — на кнопке; нет exe — сборка останавливается: сначала `build.bat` в SupraWeed;
-  - Тулбокс — `$script:toolboxVersion` из `console\console-ui.ps1`, SUSpector, youSBee и FlashStashBee — `app\*.version` этого репозитория;
+  - Тулбокс (`comp-info`), SUSpector, youSBee и FlashStashBee — `app\*.version` этого репозитория;
   - youSBee и FlashStashBee скачиваются из GitHub Release `yousbee-v<версия>` / `flashstashbee-v<версия>` (его публикует GitHub Actions по тегу; нет такого выпуска — сборка останавливается), так что сайт раздаёт только собранное на GitHub.
 - SUSpector здесь не лежит: кнопка его страницы скачивает `/download/SUSpector.exe`, а версию страница берёт в браузере из `/api/suspector/latest`. Картинки страницы — `public/suspector/`, иконка — `app\suspector.png`.
 - `public/` — то, что публикуется; `public/404.html` — страница «Сторінку не знайдено» с кнопкой «На головну».

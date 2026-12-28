@@ -7,7 +7,7 @@ using System.Text;
 
 namespace CompInfo
 {
-    // CSV of all local records, in the format of the console export (export-comp-info.ps1 / ConvertTo-Csv).
+    // CSV of all local records, in the format of ConvertTo-Csv of Windows PowerShell.
     public static class CsvExport
     {
         public static string DefaultPath()

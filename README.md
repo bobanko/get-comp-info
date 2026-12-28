@@ -6,7 +6,7 @@ of Windows, without third-party packages. They need no installation and run from
 
 | Program | What it does | Download |
 |---|---|---|
-| **CHAGEAR Toolbox** (`comp-info.exe` and the PowerShell console version) | Collects a computer's inventory (hardware, serial numbers, network adapters), sets up the network, computer name and domain membership, searches documents, shows the device database and synchronizes it with the team's cloud database | [chagear.top/toolbox](https://chagear.top/toolbox/) |
+| **CHAGEAR Toolbox** (`comp-info.exe`) | Collects a computer's inventory (hardware, serial numbers, network adapters), sets up the network, computer name and domain membership, searches documents, shows the device database and synchronizes it with the team's cloud database | [chagear.top/toolbox](https://chagear.top/toolbox/) |
 | **SUSpector** (`SUSpector.exe`) | Checks a user's computer before a security inspection: domain membership, antivirus, VPN, WinRAR, OneDrive sync, local administrators, expired passwords, and documents marked "for official use" that must not be stored on the computer. The user can then turn off OneDrive sync or delete the files that were found | [chagear.top/suspector](https://chagear.top/suspector/) |
 | **youSBee** (`youSBee.exe`) | Shows the serial numbers of connected USB flash drives and disks and copies them with one click. Needs no administrator rights | [chagear.top/yousbee](https://chagear.top/yousbee/) |
 
@@ -21,7 +21,7 @@ tools\build.BAT suspector        rem or: toolbox, suspector, yousbee
 
 Building needs the .NET SDK (found in PATH, Program Files or `%LOCALAPPDATA%\Microsoft\dotnet`); the checks in
 `app\tests` are built with `csc.exe` of .NET Framework 4.x, which is part of Windows. Each program is one exe file in `bin\` (not in Git).
-The PowerShell tests are in `tests\*.tests.ps1`; the cloud part (`cloud\`, a Cloudflare Worker) has its own
+The cloud part (`cloud\`, a Cloudflare Worker) has its own
 `pnpm test`.
 
 ## Releases
@@ -40,10 +40,9 @@ Every push to `main` and every pull request runs the same checks ([ci.yml](.gith
 | Path | Contents |
 |---|---|
 | `app/src` | C# source of `comp-info.exe`, `SUSpector.exe` and `youSBee.exe` (they share most of the code) |
-| `console/` | the console version of the toolbox: `comp-info-menu.BAT` (the entry point) and the PowerShell scripts |
 | `cloud/` | the cloud database: Cloudflare Worker, D1 and the web interface |
 | `tools/` | build and release scripts |
-| `tests/`, `app/tests` | tests |
+| `app/tests` | tests of the programs |
 
 Detailed documentation (in Russian) lives in the Markdown files in the repository root, starting with
 [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).

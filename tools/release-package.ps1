@@ -1,5 +1,19 @@
 ﻿# Builds a program release archive: the program files plus manifest.json with their SHA-256.
-# Requires cloud-client.ps1 (Test-ProgramFileName). Loading this file builds nothing.
+# Loading this file builds nothing.
+
+# Russian text and git output come out right in any console.
+try {
+    [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new()
+    [Console]::InputEncoding = [System.Text.UTF8Encoding]::new()
+}
+catch { }
+
+# The files of the toolbox release. The updaters and the cloud also accept scripts (*.ps1, *.bat, *.cmd) in the root
+# and in console\: releases up to 2026.12.16.1 had the console version. See PROGRAM_UPDATE.md.
+function Test-ProgramFileName {
+    param([string]$Name)
+    return $Name -ceq 'cloud-config.json' -or $Name -eq 'comp-info.exe'
+}
 
 function Get-BytesSha256 {
     param([byte[]]$Bytes)

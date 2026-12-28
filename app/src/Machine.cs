@@ -130,7 +130,7 @@ namespace CompInfo
         }
     }
 
-    // Information collected from this computer (get-comp-info.ps1).
+    // Information collected from this computer.
     public class ComputerSnapshot
     {
         public string Hostname, Serial, SmbiosUuid, Manufacturer, Model, Windows, Domain, Ip, Mac, Username, InstallationId;

@@ -14,9 +14,9 @@ export const MAX_PACKAGE_BYTES = 1024 * 1024;
 export const GITHUB_ISSUER = 'https://token.actions.githubusercontent.com';
 export const RELEASE_AUDIENCE = 'comp-info-release';
 const VERSION_PATTERN = /^\d{4}\.\d{2}\.\d{2}\.\d{1,4}$/;
-// Files from the program root: scripts, launchers, the window program and the cloud settings;
-// and the scripts of the console version in the one folder console/ (console/menu.ps1).
-// Must match ProgramUpdate.IsProgramFile (app/src/Cloud.cs) and Test-ProgramFileName (cloud-client.ps1).
+// Files from the program root: the window program and the cloud settings; and the scripts and launchers of the console
+// version, in the root or in console/ (console/menu.ps1): releases up to 2026.12.16.1 have them and can be made current.
+// Must match ProgramUpdate.IsProgramFile (app/src/Cloud.cs).
 const PROGRAM_FILE = /^[^\\/:*?"<>|\u0000-\u001f]+\.(ps1|bat|cmd)$/i;
 const SCRIPT_FILE = /^console\/[^\\/:*?"<>|\u0000-\u001f]+\.(ps1|bat|cmd)$/i;
 
@@ -195,10 +195,9 @@ export async function getReleasePackage(db: D1Database, version: string): Promis
 
 // ---------- Downloads for signed-in users of the web interface ----------
 
-// The window program and the console version of the current release, each with cloud-config.json.
+// The window program of the current release with cloud-config.json.
 export const DOWNLOAD_KINDS = {
   window: (name: string) => name.toLowerCase() === 'comp-info.exe' || name === 'cloud-config.json',
-  console: (name: string) => name !== 'manifest.json' && name.toLowerCase() !== 'comp-info.exe',
 } as const;
 export type DownloadKind = keyof typeof DOWNLOAD_KINDS;
 
@@ -223,7 +222,6 @@ export async function describeDownloads(db: D1Database) {
     publishedAt: release.publishedAt,
     notes: release.notes,
     window: files('window').includes('comp-info.exe') ? files('window') : [],
-    console: files('console'),
   };
 }
 

@@ -160,7 +160,7 @@ namespace CompInfo
             sb.Append("\r\n").Append(' ', indent * level);
         }
 
-        // Get-CanonicalJson of sync-merge.ps1: fields sorted like Sort-Object -CaseSensitive (current culture).
+        // Canonical JSON for the record hash: fields sorted like Sort-Object -CaseSensitive (current culture).
         public static string Canonical(object v)
         {
             StringBuilder sb = new StringBuilder();

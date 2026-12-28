@@ -130,7 +130,7 @@ code, .mono { font-family: var(--mono); font-size: 13px; }
 }
 .brand { font-weight: 700; color: var(--text); text-decoration: none; letter-spacing: 0.02em; }
 .brand .product { font-weight: 500; color: var(--muted); }
-/* Letter colours of the console header (console-ui.ps1): red, yellow, green, cyan, blue, magenta. */
+/* Letter colours of the toolbox name: red, yellow, green, cyan, blue, magenta. */
 .rainbow .c0 { color: var(--brand-red); }
 .rainbow .c1 { color: var(--brand-yellow); }
 .rainbow .c2 { color: var(--brand-green); }

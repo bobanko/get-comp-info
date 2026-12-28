@@ -1,17 +1,14 @@
-﻿# Builds dist\comp-info-<version>.zip from the program files tracked in Git.
+﻿# Builds dist\comp-info-<version>.zip from bin\comp-info.exe and cloud-config.json.
 # Used by .github/workflows/release.yml; can be run locally to check a release.
 [CmdletBinding()]
 param(
-    # Expected version, e.g. from the Git tag. Must match console-ui.ps1.
+    # Expected version, e.g. from the Git tag. Must match app\comp-info.version.
     [string]$Version,
     [string]$OutputDirectory
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-. (Join-Path $root 'console\console-ui.ps1')
-. (Join-Path $root 'console\sync-merge.ps1')
-. (Join-Path $root 'console\cloud-client.ps1')
 . (Join-Path $PSScriptRoot 'release-package.ps1')
 
 function Invoke-Git {
@@ -26,25 +23,19 @@ function Invoke-Git {
     return $output
 }
 
-$codeVersion = $script:toolboxVersion
+$codeVersion = ([IO.File]::ReadAllText((Join-Path $root 'app\comp-info.version'))).Trim()
 if (-not $Version) { $Version = $codeVersion }
 if ($Version -ne $codeVersion) {
-    throw "Версия $Version не совпадает с версией в console-ui.ps1 ($codeVersion). Запустите tools/update-version.BAT и закоммитьте изменение."
+    throw "Версия $Version не совпадает с версией в app\comp-info.version ($codeVersion). Запустите tools/update-version.BAT и закоммитьте изменение."
 }
 
-# The program files tracked in Git: the root and the script folder console/ (Test-ProgramFileName decides).
-$files = @(Invoke-Git @('ls-files') | Where-Object { Test-ProgramFileName $_ })
-
-# The window program (built by tools\build.BAT, not stored in Git). Updaters older than 2026.11.06.1 refuse
-# an archive with it; the cloud gives them the newest release without it first. See PROGRAM_UPDATE.md.
-$includeWindowsApp = $true
-if ($includeWindowsApp) {
-    $exe = Join-Path $root 'bin\comp-info.exe'
-    if (-not (Test-Path -LiteralPath $exe)) { throw 'Нет bin\comp-info.exe: сначала выполните tools\build.BAT.' }
-    $built = (Get-Item -LiteralPath $exe).VersionInfo.FileVersion
-    if ($built -ne $Version) { throw "comp-info.exe собран для версии $built, а выпускается $Version. Выполните tools\build.BAT." }
-    $files += 'comp-info.exe'
-}
+# The program is built by tools\build.BAT, not stored in Git. Updaters older than 2026.11.06.1 refuse an archive
+# with it; the cloud gives them the newest release without it first. See PROGRAM_UPDATE.md.
+$exe = Join-Path $root 'bin\comp-info.exe'
+if (-not (Test-Path -LiteralPath $exe)) { throw 'Нет bin\comp-info.exe: сначала выполните tools\build.BAT.' }
+$built = (Get-Item -LiteralPath $exe).VersionInfo.FileVersion
+if ($built -ne $Version) { throw "comp-info.exe собран для версии $built, а выпускается $Version. Выполните tools\build.BAT." }
+$files = @('cloud-config.json', 'comp-info.exe')
 $commit = ([string](Invoke-Git @('rev-parse', 'HEAD'))).Trim()
 
 # "Что нового": commit subjects since the previous version tag (or the last 20 commits).

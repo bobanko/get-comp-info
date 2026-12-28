@@ -42,7 +42,7 @@ namespace CompInfo
         public static string File(string name) { return Path.Combine(Root, name); }
     }
 
-    // Safe file operations shared by every part of the program (sync-merge.ps1).
+    // Safe file operations shared by every part of the program.
     public static class Files
     {
         static readonly UTF8Encoding Utf8Bom = new UTF8Encoding(true);
@@ -266,7 +266,7 @@ namespace CompInfo
         }
     }
 
-    // cloud-state.json: what this copy last exchanged with the cloud (cloud-client.ps1).
+    // cloud-state.json: what this copy last exchanged with the cloud.
     public class CloudState
     {
         public const string Synced = "В облаке";

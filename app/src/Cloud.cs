@@ -11,7 +11,7 @@ using System.Text.RegularExpressions;
 
 namespace CompInfo
 {
-    // HTTP access to the cloud API with the personal key (cloud-client.ps1).
+    // HTTP access to the cloud API with the personal key.
     public class CloudClient
     {
         public class Response
@@ -220,7 +220,7 @@ namespace CompInfo
         }
     }
 
-    // Comparison and merge of two versions of a record (sync-merge.ps1).
+    // Comparison and merge of two versions of a record.
     public static class RecordDiff
     {
         static Dictionary<string, string> Labels { get { return new Dictionary<string, string>
@@ -715,12 +715,12 @@ namespace CompInfo
     {
         public const string ExeName = "comp-info.exe";
 
-        // The console version (its scripts and the menu launcher) may live in this one folder of the program
-        // (console\*.ps1, *.bat, *.cmd); the window program and the cloud settings stay in the root.
+        // The console version (removed after 2026.12.16.1) had its scripts and menu here (console\*.ps1, *.bat, *.cmd).
+        // The updater must still know them: it deletes them from old copies and can roll back to those releases.
         public const string ScriptFolder = "console";
 
         // Files that make up the program, by their path from the root ("console/menu.ps1" or "console\menu.ps1");
-        // must match isProgramFile in cloud/src/releases.ts and Test-ProgramFileName in cloud-client.ps1.
+        // must match isProgramFile in cloud/src/releases.ts.
         public static bool IsProgramFile(string name)
         {
             name = (name ?? "").Replace('\\', '/');

@@ -230,7 +230,7 @@ describe('downloads for signed-in users', () => {
     return exports.default.fetch(new Request('https://comp-info.test/api/web/downloads/' + kind, { headers }));
   }
 
-  it('splits the current release into the window program and the console version', async () => {
+  it('gives the window program of the current release, without the scripts of older releases', async () => {
     const version = nextVersion();
     const files = { 'comp-info.exe': 'MZ window', 'cloud-config.json': '{\"apiUrl\":\"https://x\"}', 'get-comp-info.ps1': 'Write-Host 1', 'comp-info-menu.BAT': '@echo off' };
     expect((await publishVersion(version, files)).status).toBe(201);
@@ -238,7 +238,7 @@ describe('downloads for signed-in users', () => {
 
     const info = await webRequest(viewer, 'GET', '/downloads');
     expect(info.status).toBe(200);
-    expect(info.body).toMatchObject({ version, window: ['cloud-config.json', 'comp-info.exe'], console: ['cloud-config.json', 'comp-info-menu.BAT', 'get-comp-info.ps1'] });
+    expect(info.body).toMatchObject({ version, window: ['cloud-config.json', 'comp-info.exe'] });
 
     const window = await download(viewer, 'window');
     expect(window.status).toBe(200);
@@ -247,9 +247,7 @@ describe('downloads for signed-in users', () => {
     expect(windowFiles.map((f) => f.name).sort()).toEqual(['cloud-config.json', 'comp-info.exe']);
     expect(new TextDecoder().decode(windowFiles.find((f) => f.name === 'comp-info.exe')!.data)).toBe('MZ window');
 
-    const consoleZip = await readZip(new Uint8Array(await (await download(viewer, 'console')).arrayBuffer()));
-    expect(consoleZip.map((f) => f.name).sort()).toEqual(['cloud-config.json', 'comp-info-menu.BAT', 'get-comp-info.ps1']);
-
+    expect((await download(viewer, 'console')).status).toBe(404);
     expect((await download(viewer, 'everything')).status).toBe(404);
     expect((await download(null, 'window')).status).toBe(401);
   });

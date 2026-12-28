@@ -1,8 +1,7 @@
 // Builds public/index.html from src/index.html, filling in the current program versions,
 // and copies the downloadable programs into public/download/.
 // SupraWeed and HashPot: obj/Version.cs written by SupraWeed's build.bat (one version for both exes).
-// Toolbox: $script:toolboxVersion in console\console-ui.ps1. SUSpector, youSBee and FlashStashBee: their own
-// app\*.version files. HashPot is copied from the disk. youSBee and FlashStashBee are downloaded from the GitHub
+// Toolbox (comp-info), SUSpector, youSBee and FlashStashBee: their own app\*.version files. HashPot is copied from the disk. youSBee and FlashStashBee are downloaded from the GitHub
 // Releases that Actions made for the tags yousbee-v<version> and flashstashbee-v<version>
 // (.github/workflows/release-yousbee.yml and release-flashstashbee.yml), so the site gives out only what was built
 // from the repository and can be signed (CODE_SIGNING.md), never a build of this computer.
@@ -68,7 +67,7 @@ async function main() {
     SUPRAWEED_VERSION: supraWeedVersion,
     HASHPOT_VERSION: supraWeedVersion,
     HASHPOT_SIZE: publish('SupraWeed/bin/HashPot.exe', 'HashPot.exe'),
-    TOOLBOX_VERSION: readVersion('console/console-ui.ps1', /\$script:toolboxVersion\s*=\s*'([^']+)'/),
+    TOOLBOX_VERSION: readVersion('app/comp-info.version', /^\s*(\S+)/),
     SUSPECTOR_VERSION: readVersion('app/SUSpector.version', /^\s*(\S+)/),
     FLASHSTASHBEE_VERSION: flashStashBeeVersion,
     FLASHSTASHBEE_SIZE: await publishRelease(FLASHSTASHBEE_RELEASE + flashStashBeeVersion + '/FlashStashBee.exe', 'FlashStashBee.exe'),

@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    # Whose version to raise: the toolbox (console-ui.ps1, also the console version), SUSpector, youSBee or FlashStashBee.
+    # Whose version to raise: the toolbox (app\comp-info.version), SUSpector, youSBee or FlashStashBee.
     [ValidateSet('toolbox', 'suspector', 'yousbee', 'flashstashbee')]
     [string]$Program = 'toolbox'
 )
@@ -20,23 +20,8 @@ function Get-NextVersion {
     return "$releaseDate.$revision"
 }
 
-if ($Program -eq 'toolbox') {
-    $versionFile = Join-Path $root 'console\console-ui.ps1'
-    $content = [IO.File]::ReadAllText($versionFile)
-    $pattern = '(?m)^\$script:toolboxVersion = ''(?<version>\d{4}\.\d{2}\.\d{2}\.\d+)''\r?$'
-    $matchesFound = [regex]::Matches($content, $pattern)
-    if ($matchesFound.Count -ne 1) { throw 'Expected exactly one release version in console-ui.ps1.' }
-    $current = $matchesFound[0]
-    $version = Get-NextVersion $current.Groups['version'].Value
-    $replacement = '$script:toolboxVersion = ' + "'$version'"
-    if ($current.Value.EndsWith("`r")) { $replacement += "`r" }
-    $updated = $content.Remove($current.Index, $current.Length).Insert($current.Index, $replacement)
-    [IO.File]::WriteAllText($versionFile, $updated, [Text.UTF8Encoding]::new($true))
-}
-else {
-    $name = switch ($Program) { 'suspector' { 'SUSpector' } 'yousbee' { 'youSBee' } 'flashstashbee' { 'FlashStashBee' } }
-    $versionFile = Join-Path $root "app\$name.version"
-    $version = Get-NextVersion ([IO.File]::ReadAllText($versionFile).Trim())
-    [IO.File]::WriteAllText($versionFile, "$version`r`n", [Text.UTF8Encoding]::new($false))
-}
+$name = switch ($Program) { 'toolbox' { 'comp-info' } 'suspector' { 'SUSpector' } 'yousbee' { 'youSBee' } 'flashstashbee' { 'FlashStashBee' } }
+$versionFile = Join-Path $root "app\$name.version"
+$version = Get-NextVersion ([IO.File]::ReadAllText($versionFile).Trim())
+[IO.File]::WriteAllText($versionFile, "$version`r`n", [Text.UTF8Encoding]::new($false))
 Write-Output "Release version: $version"

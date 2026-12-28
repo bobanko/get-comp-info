@@ -17,5 +17,3 @@ CSV содержит колонку `esetInstalled`: `True`, `False` либо п
 Ошибка запроса служб прерывает сбор без записи ложного `false`.
 
 Служба `ekrn` описана в [документации ESET](https://support.eset.com/de/kb60-eset-kernel-dienst-startet-nicht).
-
-Проверки: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/eset-info.tests.ps1`.

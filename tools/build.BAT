@@ -1,7 +1,7 @@
 @echo off
 rem Builds the programs (WPF on .NET Framework 4.8, WINDOWS_APP.md) with the .NET SDK, then the checks of app\tests
 rem with the C# compiler that is part of Windows. The programs go to bin\ (not in Git), each with its own version:
-rem   comp-info.exe    - the toolbox; version in console-ui.ps1, shared with the console version (scripts and BAT)
+rem   comp-info.exe    - the toolbox; version in app\comp-info.version
 rem   SUSpector.exe    - standalone security check for users; version in app\SUSpector.version
 rem   youSBee.exe      - standalone USB serial numbers; version in app\youSBee.version
 rem   FlashStashBee.exe - standalone tray utility: copies an inserted flash drive (one folder per serial); version in app\FlashStashBee.version
@@ -36,15 +36,11 @@ if not defined BUILD_TOOLBOX if not defined BUILD_SUSPECTOR if not defined BUILD
   set "BUILD_FLASHSTASHBEE=1"
 )
 
-rem The toolbox version is the one of the console version (console-ui.ps1), so both report the same release.
-for /f "tokens=2 delims='" %%i in ('findstr /b /c:"$script:toolboxVersion = " console\console-ui.ps1') do set "VER=%%i"
-if "%VER%"=="" (
-  echo Could not read the version from console-ui.ps1.
-  exit /b 1
-)
+set /p VER=<app\comp-info.version
 set /p SUSVER=<app\SUSpector.version
 set /p YSBVER=<app\youSBee.version
 set /p UAVER=<app\FlashStashBee.version
+if "%VER%"=="" ( echo Could not read app\comp-info.version. & exit /b 1 )
 if "%SUSVER%"=="" ( echo Could not read app\SUSpector.version. & exit /b 1 )
 if "%YSBVER%"=="" ( echo Could not read app\youSBee.version. & exit /b 1 )
 if "%UAVER%"=="" ( echo Could not read app\FlashStashBee.version. & exit /b 1 )

@@ -12,7 +12,7 @@ namespace CompInfo
         public DuplicateRecordsException(string message, List<string> ids) : base(message) { Ids = ids; }
     }
 
-    // Which record in data\ belongs to this computer (computer-identity.ps1).
+    // Which record in data\ belongs to this computer.
     public static class Identity
     {
         static readonly string[] SerialPlaceholders = { "To be filled by O.E.M.", "Default string", "System Serial Number", "None", "Unknown", "0" };

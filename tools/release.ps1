@@ -1,9 +1,7 @@
-﻿# Releases a new program version in one go: checks, tests, version bump, commit, tag, push,
+﻿# Releases a new program version in one go: checks, version bump, build with its tests, commit, tag, push,
 # then waits for GitHub Actions to publish it to the cloud. See PROGRAM_UPDATE.md.
 [CmdletBinding()]
 param(
-    # Skip local tests (GitHub Actions runs them anyway).
-    [switch]$SkipTests,
     # Do not ask for confirmation before pushing.
     [switch]$Yes,
     # Do not wait for the GitHub Actions run.
@@ -12,7 +10,12 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-. (Join-Path $root 'console\console-ui.ps1')
+# Russian text and git output come out right in any console.
+try {
+    [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new()
+    [Console]::InputEncoding = [System.Text.UTF8Encoding]::new()
+}
+catch { }
 
 # Runs git in the repository; throws on a non-zero exit code. Output goes to the pipeline.
 function Invoke-Git {
@@ -33,11 +36,11 @@ function Invoke-PowerShellFile {
     return $code
 }
 
-$versionFile = Join-Path $root 'console\console-ui.ps1'
+$versionFile = Join-Path $root 'app\comp-info.version'
 $bumped = $false
 
 try {
-    Write-ToolboxHeader -Section 'Выпуск версии программы'
+    Write-Host 'Выпуск версии Тулбокса' -ForegroundColor Cyan
 
     # 1. Repository state: main, nothing uncommitted, in step with GitHub.
     $branch = (Invoke-Git @('rev-parse', '--abbrev-ref', 'HEAD')) -join ''
@@ -54,29 +57,16 @@ try {
     $newCommits = @(Invoke-Git @('log', '--oneline', '--no-merges', "$previousTag..HEAD"))
     if ($newCommits.Count -eq 0) { throw "С версии $previousTag нет новых коммитов: выпускать нечего." }
 
-    # 2. Tests, before anything changes.
-    if (-not $SkipTests) {
-        Write-Host 'Тесты...' -ForegroundColor Cyan
-        foreach ($test in Get-ChildItem (Join-Path $root 'tests') -Filter '*.tests.ps1') {
-            $output = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $test.FullName 2>&1
-            if ($LASTEXITCODE -ne 0) {
-                $output | Select-Object -Last 20 | ForEach-Object { Write-Host "  $_" -ForegroundColor DarkGray }
-                throw "Не прошёл тест $($test.Name)."
-            }
-            Write-Host "  $($test.Name)" -ForegroundColor DarkGray
-        }
-    }
-
-    # 3. New version number.
+    # 2. New version number.
     $bumpOutput = Invoke-PowerShellFile (Join-Path $PSScriptRoot 'update-version.ps1')
-    $version = (Select-String -Path $versionFile -Pattern "^\`$script:toolboxVersion = '([^']+)'" | Select-Object -First 1).Matches[0].Groups[1].Value
+    $version = ([IO.File]::ReadAllText($versionFile)).Trim()
     if ($bumpOutput -ne 0 -or -not $version) { throw 'Не удалось поднять версию.' }
     $bumped = $true
     $tag = "v$version"
     if (Invoke-Git @('tag', '--list', $tag)) { throw "Тег $tag уже есть." }
     if (Invoke-Git @('ls-remote', '--tags', 'origin', "refs/tags/$tag")) { throw "Тег $tag уже есть в GitHub." }
 
-    # 4. Build the window program with the new version and run its checks, then the archive:
+    # 3. Build the window program with the new version and run its checks, then the archive:
     # the same checks Actions does, before anything is pushed.
     Write-Host 'Сборка comp-info.exe...' -ForegroundColor Cyan
     $output = & cmd.exe /c (Join-Path $PSScriptRoot 'build.BAT') 2>&1
@@ -99,8 +89,8 @@ try {
         if ($answer -notmatch '^\s*(д|да|y|yes)\s*$') { throw 'Отменено, ничего не отправлено.' }
     }
 
-    # 5. Commit, tag, push in one atomic push: either both arrive or neither.
-    Invoke-Git @('add', '--', 'console/console-ui.ps1') | Out-Null
+    # 4. Commit, tag, push in one atomic push: either both arrive or neither.
+    Invoke-Git @('add', '--', 'app/comp-info.version') | Out-Null
     Invoke-Git @('commit', '--quiet', '-m', "chore: version $version") | Out-Null
     $bumped = $false
     Invoke-Git @('tag', '-a', $tag, '-m', "Version $version") | Out-Null
@@ -111,7 +101,7 @@ try {
     }
     Write-Host "Отправлено: main и $tag." -ForegroundColor Green
 
-    # 6. Wait for GitHub Actions to publish the version.
+    # 5. Wait for GitHub Actions to publish the version.
     if ($NoWait) { exit 0 }
     $repo = ((Invoke-Git @('remote', 'get-url', 'origin')) -join '') -replace '^.*github\.com[:/]', '' -replace '\.git$', ''
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -144,8 +134,8 @@ try {
 }
 catch {
     if ($bumped) {
-        # The version was raised but not committed: put console-ui.ps1 back.
-        & git -C $root checkout -- console/console-ui.ps1 2>$null
+        # The version was raised but not committed: put app\comp-info.version back.
+        & git -C $root checkout -- app/comp-info.version 2>$null
     }
     Write-Host ''
     Write-Host "Выпуск не выполнен: $($_.Exception.Message)" -ForegroundColor Red

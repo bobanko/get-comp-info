@@ -7,7 +7,7 @@ using System.Net.Sockets;
 
 namespace CompInfo
 {
-    // Office network profiles from the cloud (web page «Сеть»), cached in network-profiles.json (lan-profiles.ps1).
+    // Office network profiles from the cloud (web page «Сеть»), cached in network-profiles.json.
     public class NetworkProfiles
     {
         public class Location
@@ -259,7 +259,7 @@ namespace CompInfo
         }
     }
 
-    // Quick ping: own address, gateway, DNS, then domain or internet (quick-ping.ps1).
+    // Quick ping: own address, gateway, DNS, then domain or internet.
     public static class QuickPing
     {
         public class Target

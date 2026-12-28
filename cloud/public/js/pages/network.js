@@ -209,10 +209,10 @@ function draw(context, setting, history, draft, view, errorText) {
       h(
         'td',
         { class: 'row-actions' },
-        h('button', { class: 'button small', type: 'button', title: t('Выше в меню консоли'), disabled: index === 0, onclick: stop(() => move(index, -1)) }, '↑'),
+        h('button', { class: 'button small', type: 'button', title: t('Выше в списке программы'), disabled: index === 0, onclick: stop(() => move(index, -1)) }, '↑'),
         h(
           'button',
-          { class: 'button small', type: 'button', title: t('Ниже в меню консоли'), disabled: index === draft.locations.length - 1, onclick: stop(() => move(index, 1)) },
+          { class: 'button small', type: 'button', title: t('Ниже в списке программы'), disabled: index === draft.locations.length - 1, onclick: stop(() => move(index, 1)) },
           '↓',
         ),
         h('button', { class: 'button small', type: 'button', onclick: stop(toggle) }, editing ? t('Свернуть') : t('Изменить')),
@@ -364,7 +364,7 @@ function draw(context, setting, history, draft, view, errorText) {
     'section',
     { class: 'panel' },
     h('h2', {}, f('Корпуса ({0})', draft.locations.length)),
-    h('p', { class: 'muted small' }, t('Порядок — как в меню консоли. Нажмите на строку, чтобы изменить корпус.')),
+    h('p', { class: 'muted small' }, t('Порядок — как в списке программы. Нажмите на строку, чтобы изменить корпус.')),
     h(
       'div',
       { class: 'table-wrap' },

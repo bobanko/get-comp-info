@@ -1,13 +1,13 @@
 # Comp Info Cloud
 
-Облачная часть: Cloudflare Worker с API для консоли и веба, база D1, вход в веб через Cloudflare Access. Требования описаны в [../CLOUD.md](../CLOUD.md).
+Облачная часть: Cloudflare Worker с API для программы и веба, база D1, вход в веб через Cloudflare Access. Требования описаны в [../CLOUD.md](../CLOUD.md).
 
 ```text
 src/
   index.ts          маршрутизация, ошибки, раздача ./public
-  auth.ts           личные ключи (консоль) и токены Cloudflare Access (веб)
+  auth.ts           личные ключи (программа) и токены Cloudflare Access (веб)
   devices.ts        записи устройств: ревизии, история, конфликты, мягкое удаление
-  routes/console.ts /api/client — синхронизация из консоли
+  routes/console.ts /api/client — синхронизация программы
   routes/web.ts     /api/web — устройства, ключи, пользователи
 migrations/         схема D1
 public/             веб-интерфейс (пока заглушка)
@@ -51,7 +51,7 @@ pnpm run dev
 5. Настроить Cloudflare Access. Сейчас настроено так (команда `chagear.cloudflareaccess.com`):
    - метод входа **One-time PIN** (код на почту);
    - переиспользуемая политика **Comp Info team**: Allow, Include → **Everyone**. Код входа получает любая почта; кого пускать, решает Worker по таблице `users`, а новые люди оставляют запрос на доступ, который подтверждает администратор;
-   - приложение **Comp Info** (self-hosted) для `comp-info.chagear.top` с этой политикой. У адреса есть исключения (overrides) `/api/client/*` и `/api/release` с поведением `public`: консоль и GitHub Actions ходят туда без входа через браузер, а защищают эти пути личные ключи и OIDC-токен GitHub Actions (секретов для публикации версий не нужно);
+   - приложение **Comp Info** (self-hosted) для `comp-info.chagear.top` с этой политикой. У адреса есть исключения (overrides) `/api/client/*` и `/api/release` с поведением `public`: программа и GitHub Actions ходят туда без входа через браузер, а защищают эти пути личные ключи и OIDC-токен GitHub Actions (секретов для публикации версий не нужно);
    - **Application Audience (AUD) Tag** приложения и домен команды вписаны в `wrangler.jsonc`.
 6. После изменения `ACCESS_TEAM_DOMAIN` или `ACCESS_AUD` в `wrangler.jsonc` снова выполнить `pnpm run deploy`.
 7. Создать первого администратора:

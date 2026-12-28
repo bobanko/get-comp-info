@@ -15,7 +15,7 @@
     <ApplicationIcon>..\..\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- Title, product, company, version and the target framework (4.8: no 4.0 compatibility
-         mode) come from obj\Version.cs, written by tools\build.BAT from console-ui.ps1. -->
+         mode) come from obj\Version.cs, written by tools\build.BAT from app\comp-info.version. -->
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
     <!-- no comp-info.exe.config next to the exe: one file that works from a flash drive -->

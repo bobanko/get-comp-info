@@ -16,7 +16,7 @@ export function hasRole(user, minimum) {
   return ROLE_ORDER.indexOf(user.role) >= ROLE_ORDER.indexOf(minimum);
 }
 
-// Same labels as the console (sync-merge.ps1, Get-SyncFieldLabel).
+// Same labels as comp-info.exe.
 export const FIELD_LABELS = {
   computerId: t('Идентификатор компьютера'),
   computerIdSource: t('Источник идентификатора'),
@@ -251,7 +251,7 @@ export function isRecent(value, now = new Date(), days = 7) {
   return date !== null && now.getTime() - date.getTime() <= days * 24 * 60 * 60 * 1000 && date.getTime() <= now.getTime() + 60_000;
 }
 
-// Firmware placeholders, not real serial numbers (same list as get-comp-info.ps1).
+// Firmware placeholders, not real serial numbers (same list as comp-info.exe).
 const PLACEHOLDER_SERIALS = new Set(['TO BE FILLED BY O.E.M.', 'DEFAULT STRING', 'SYSTEM SERIAL NUMBER', 'NONE', 'UNKNOWN', '0']);
 
 // Fields checked for repeats; the key is compared, empty keys are ignored.
@@ -471,7 +471,7 @@ export function changedFields(original, edited) {
   return changes;
 }
 
-// CSV in the console export format (export-comp-info.ps1): every field, ';' separated, all values quoted.
+// CSV in the export format of comp-info.exe: every field, ';' separated, all values quoted.
 export function devicesToCsv(devices, delimiter = ';') {
   const columns = [];
   for (const device of devices) {

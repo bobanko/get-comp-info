@@ -4,7 +4,7 @@ using System.IO;
 
 namespace CompInfo
 {
-    // Building and saving the record of this computer (get-comp-info.ps1).
+    // Building and saving the record of this computer.
     public class Collection
     {
         public ComputerSnapshot Snapshot;

@@ -1,5 +1,5 @@
-# Publishes a release to the cloud when a version tag is pushed: v2026.10.24.1 for the toolbox (comp-info.exe and
-# the console version), suspector-v2026.11.13.1 for SUSpector. Each program has its own version.
+# Publishes a release to the cloud when a version tag is pushed: v2026.10.24.1 for the toolbox (comp-info.exe),
+# suspector-v2026.11.13.1 for SUSpector. Each program has its own version.
 # See PROGRAM_UPDATE.md. No secrets: the cloud trusts GitHub's OIDC token for this repository.
 name: Release
 
@@ -19,22 +19,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Run tests (Windows PowerShell 5.1)
-        shell: pwsh
-        # As in ci.yml: all of them, and the end of a failed test's output as an annotation of the run.
-        run: |
-          $failed = @()
-          foreach ($test in Get-ChildItem tests -Filter '*.tests.ps1') {
-            $output = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $test.FullName 2>&1 | Out-String
-            Write-Host $output
-            if ($LASTEXITCODE -ne 0) {
-              $failed += $test.Name
-              $tail = (($output -split "`r?`n") | Where-Object { $_.Trim() } | Select-Object -Last 8) -join "`n"
-              Write-Host ("::error title=$($test.Name) failed::" + ($tail -replace '%', '%25' -replace "`r", '' -replace "`n", '%0A'))
-            }
-          }
-          if ($failed) { throw "Failed: $($failed -join ', ')" }
-
       - name: Build the programs and run their checks
         shell: cmd
         run: tools\build.BAT
@@ -42,7 +26,7 @@ jobs:
       - name: Build the toolbox release
         if: ${{ !startsWith(github.ref_name, 'suspector-v') }}
         shell: pwsh
-        # Same Windows PowerShell 5.1 as on the flash drives. Fails when the tag does not match console-ui.ps1.
+        # Fails when the tag does not match app/comp-info.version.
         run: |
           & powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/build-release.ps1 -Version $env:GITHUB_REF_NAME.Substring(1)
           if ($LASTEXITCODE -ne 0) { throw 'Build failed' }

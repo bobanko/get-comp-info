@@ -3,7 +3,7 @@ import { errorBox, h, replace } from '../dom.js';
 import { f, t } from '../i18n.js';
 import { formatDate } from '../logic.js';
 
-// The current release of the toolbox for anyone signed in: the window program and the console version.
+// The current release of the toolbox for anyone signed in.
 export async function renderDownloads(context) {
   const { main } = context;
   replace(main, h('p', { class: 'muted' }, t('Загрузка…')));
@@ -27,18 +27,11 @@ export async function renderDownloads(context) {
       'div',
       { class: 'card-grid' },
       downloadPanel(
-        t('Оконная версия'),
+        t('Тулбокс'),
         t('comp-info.exe — все разделы Тулбокса в одном окне. В архиве программа и настройки облака.'),
         'window',
         info.version,
         info.window,
-      ),
-      downloadPanel(
-        t('Консольная версия'),
-        t('Меню и скрипты PowerShell (console\\comp-info-menu.BAT) — для компьютеров, где удобнее консоль.'),
-        'console',
-        info.version,
-        info.console,
       ),
     ),
     info.notes.length > 0 &&

@@ -7,7 +7,7 @@ using System.Windows.Input;
 
 namespace CompInfo.Wpf
 {
-    // «Имя компьютера» and «Домен» (ComputerPage of SystemPages.cs on WinForms; set-computer-name.ps1, manage-computer-domain.ps1).
+    // «Имя компьютера» and «Домен» (ComputerPage of SystemPages.cs on WinForms).
     // Joining first sets a free office address from the database and gives the domain name prefix; leaving needs only
     // a local administrator, gives back the internet name prefix and turns the network back to DHCP.
     // The page opens and is filled without administrator rights; after «Применить» and the confirmation the program starts

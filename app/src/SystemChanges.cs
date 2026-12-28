@@ -10,7 +10,7 @@ using Microsoft.Win32;
 
 namespace CompInfo
 {
-    // Static IPv4 or DHCP on a wired adapter (setup-lan-adapter.ps1).
+    // Static IPv4 or DHCP on a wired adapter.
     public static class LanSetup
     {
         // Wired hardware adapters: the usual "Ethernet" first, disabled ones last.
@@ -174,7 +174,7 @@ namespace CompInfo
         }
     }
 
-    // Naming rules of the unit (computer-policy.ps1).
+    // Naming rules of the unit.
     public class ComputerPolicy
     {
         public string UnitCode = "042";
@@ -218,7 +218,7 @@ namespace CompInfo
         }
     }
 
-    // Computer name and domain membership (computer-management.ps1).
+    // Computer name and domain membership.
     public static class ComputerNaming
     {
         const string Letters = "АБВГҐДЕЁЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ";

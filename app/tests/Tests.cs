@@ -204,7 +204,7 @@ namespace CompInfo
             finally { Directory.Delete(dir, true); }
         }
 
-        // Expected file was written by export-comp-info.ps1 from the same fixture records.
+        // Expected file was written by export-comp-info.ps1 of the former console version from the same fixture records.
         static void CsvMatchesPowerShell(string fixtures)
         {
             string output = Path.Combine(TempDir(), "out.csv");
@@ -465,7 +465,7 @@ namespace CompInfo
             Directory.Delete(dir, true);
         }
 
-        // Expected values were printed by computer-management.ps1 (ConvertTo-ComputerDesignation and friends).
+        // Expected values were printed by computer-management.ps1 of the former console version (ConvertTo-ComputerDesignation and friends).
         static void ComputerNames()
         {
             string[][] designations = { new[] { "Иванов", "IVANOV" }, new[] { "отдел 5", "OTDEL-5" }, new[] { "Щукин-Їжак", "SHCHUKIN-YIZHAK" },
