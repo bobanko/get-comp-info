@@ -1,4 +1,4 @@
-﻿# Builds dist\comp-info-<version>.zip from bin\comp-info.exe and cloud-config.json.
+﻿# Builds dist\comp-info-<version>.zip from bin\comp-info.exe.
 # Used by .github/workflows/release.yml; can be run locally to check a release.
 [CmdletBinding()]
 param(
@@ -35,7 +35,7 @@ $exe = Join-Path $root 'bin\comp-info.exe'
 if (-not (Test-Path -LiteralPath $exe)) { throw 'Нет bin\comp-info.exe: сначала выполните tools\build.BAT.' }
 $built = (Get-Item -LiteralPath $exe).VersionInfo.FileVersion
 if ($built -ne $Version) { throw "comp-info.exe собран для версии $built, а выпускается $Version. Выполните tools\build.BAT." }
-$files = @('cloud-config.json', 'comp-info.exe')
+$files = @('comp-info.exe')
 $commit = ([string](Invoke-Git @('rev-parse', 'HEAD'))).Trim()
 
 # "Что нового": commit subjects since the previous version tag (or the last 20 commits).

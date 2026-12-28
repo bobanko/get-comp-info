@@ -8,11 +8,11 @@ try {
 }
 catch { }
 
-# The files of the toolbox release. The updaters and the cloud also accept scripts (*.ps1, *.bat, *.cmd) in the root
-# and in console\: releases up to 2026.12.16.1 had the console version. See PROGRAM_UPDATE.md.
+# The only file of the toolbox release. The updaters and the cloud also accept cloud-config.json and scripts (*.ps1,
+# *.bat, *.cmd) in the root and in console\: releases up to 2026.12.16.1 had them. See PROGRAM_UPDATE.md.
 function Test-ProgramFileName {
     param([string]$Name)
-    return $Name -ceq 'cloud-config.json' -or $Name -eq 'comp-info.exe'
+    return $Name -eq 'comp-info.exe'
 }
 
 function Get-BytesSha256 {

@@ -28,7 +28,7 @@ export async function renderDownloads(context) {
       { class: 'card-grid' },
       downloadPanel(
         t('Тулбокс'),
-        t('comp-info.exe — все разделы Тулбокса в одном окне. В архиве программа и настройки облака.'),
+        t('comp-info.exe — все разделы Тулбокса в одном окне.'),
         'window',
         info.version,
         info.window,

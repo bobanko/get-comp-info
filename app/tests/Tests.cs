@@ -1091,6 +1091,10 @@ namespace CompInfo
                 Check(File.ReadAllText(Path.Combine(root, "keep.ps1")) == "v4" && !File.Exists(Path.Combine(root, "console", "keep.ps1")) && r.Removed.Contains("console/keep.ps1"),
                     "a script moved back to the root");
                 Check(File.ReadAllText(Path.Combine(r.Backup, "console", "keep.ps1")) == "v3", "the backup keeps the script folder");
+                // a release of the program alone: the scripts go away, the cloud address set for this copy stays
+                r = ProgramUpdate.Install(root, MakeRelease(dir, "5.0", new Dictionary<string, string> { { "comp-info.exe", "exe v5" } }, null), "5.0", "4.0");
+                Check(File.ReadAllText(Path.Combine(root, "comp-info.exe")) == "exe v5" && File.Exists(Path.Combine(root, "cloud-config.json")) &&
+                    !File.Exists(Path.Combine(root, "keep.ps1")), "a release with comp-info.exe alone");
             }
             finally { Directory.Delete(dir, true); }
         }
@@ -1147,6 +1151,7 @@ namespace CompInfo
                 {
                     string data = Path.Combine(root, "data");
                     Directory.CreateDirectory(data);
+                    Check(CloudConfig.ReadApiUrl(root) == CloudConfig.DefaultApiUrl, "the built-in cloud address without cloud-config.json");
                     Files.WriteJson(Path.Combine(root, "cloud-config.json"), Json.ParseObject("{\"apiUrl\":\"" + cloud.ApiUrl + "\"}"));
                     Check(CloudConfig.ReadApiUrl(root) == cloud.ApiUrl, "local test cloud address accepted");
                     CloudClient client = new CloudClient(cloud.ApiUrl, FakeCloud.Key);

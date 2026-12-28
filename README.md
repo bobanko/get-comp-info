@@ -76,7 +76,7 @@ In detail:
 - **SUSpector** checks the public release version on `chagear.top` after startup or on request. It downloads
   an update on confirmation and fetches trigger words for the document scan. Scan results stay on the computer.
 - **CHAGEAR Toolbox** keeps the collected inventory in its local `data` folder. It sends records to the cloud
-  database (the address in `cloud-config.json`) only when the user runs a synchronization or an update check
+  database (its address is built in; an optional `cloud-config.json` replaces it) only when the user runs a synchronization or an update check
   with their personal access key.
 - **Crash reports.** After an unexpected error the programs save a text report on the computer (the toolbox in its
   `diagnostics` folder, SUSpector and youSBee in `%LOCALAPPDATA%\CHAGEAR\crash-reports`). It holds the program

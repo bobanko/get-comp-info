@@ -726,7 +726,7 @@ namespace CompInfo
             name = (name ?? "").Replace('\\', '/');
             if (name.StartsWith(ScriptFolder + "/", StringComparison.OrdinalIgnoreCase))
                 return Regex.IsMatch(name.Substring(ScriptFolder.Length + 1), "^[^\\\\/:*?\"<>|\\x00-\\x1f]+\\.(ps1|bat|cmd)$", RegexOptions.IgnoreCase);
-            return name == "cloud-config.json" || string.Equals(name, ExeName, StringComparison.OrdinalIgnoreCase) ||
+            return name == CloudConfig.FileName || string.Equals(name, ExeName, StringComparison.OrdinalIgnoreCase) ||
                 Regex.IsMatch(name, "^[^\\\\/:*?\"<>|\\x00-\\x1f]+\\.(ps1|bat|cmd)$", RegexOptions.IgnoreCase);
         }
 
@@ -857,11 +857,12 @@ namespace CompInfo
                         if (Sha256(target) != file.Text("sha256").ToLowerInvariant()) throw new IOException(L.T("Файл ") + name + L.T(" записан с ошибкой."));
                     }
                     // The window program itself is never removed, even by a release without it. A script that moved
-                    // between the root and the script folder is removed from its old place.
+                    // between the root and the script folder is removed from its old place. cloud-config.json stays too:
+                    // releases no longer have it, so it is the address someone set for this copy.
                     foreach (string old in ProgramFiles(root))
                     {
                         string name = Relative(root, old);
-                        if (Contains(names, name) || string.Equals(name, ExeName, StringComparison.OrdinalIgnoreCase)) continue;
+                        if (Contains(names, name) || SameName(name, ExeName) || SameName(name, CloudConfig.FileName)) continue;
                         File.Delete(old);
                         result.Removed.Add(name);
                     }

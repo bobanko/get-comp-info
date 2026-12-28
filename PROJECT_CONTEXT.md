@@ -64,7 +64,7 @@ Computer Inventory Collector — portable-утилита для сбора ин�
 ```text
 COMP-INFO\
 ├── comp-info.exe            программа
-├── cloud-config.json        адрес API (не секрет, хранится в Git)
+├── cloud-config.json        другой адрес облака (необязательно; обычный встроен в программу)
 ├── cloud-key.txt            личный ключ доступа (необязательно, исключён из Git)
 ├── cloud-state.json         состояние синхронизации этой копии (исключён из Git)
 ├── network-profiles.json    кеш сетевых профилей из облака для настройки LAN (исключён из Git)

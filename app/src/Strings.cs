@@ -431,7 +431,6 @@ namespace CompInfo
             "Команда Windows завершилась с кодом ", "Команда Windows завершилася з кодом ", "The Windows command finished with code ",
             "Ссылки на файлы и папки не поддерживаются: ", "Посилання на файли та папки не підтримуються: ", "File and folder links are not supported: ",
             "Некорректный JSON: ", "Некоректний JSON: ", "Invalid JSON: ",
-            "Не найден файл настроек облака: ", "Не знайдено файл налаштувань хмари: ", "Cloud settings file not found: ",
             "В cloud-config.json нужен адрес API, начинающийся с https://", "У cloud-config.json потрібна адреса API, що починається з https://", "cloud-config.json needs an API address starting with https://",
             "отключён — будет включён", "вимкнено — буде ввімкнено", "disabled — will be enabled",
             "включён", "увімкнено", "enabled",

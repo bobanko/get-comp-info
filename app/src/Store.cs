@@ -204,17 +204,13 @@ namespace CompInfo
             return result;
         }
 
-        // The card of a record in the web interface: the site of the cloud API of cloud-config.json.
+        // The card of a record in the web interface: the site of the cloud API.
         public static string CardUrl(string root, string id)
         {
-            string site = "https://comp-info.chagear.top";
-            try
-            {
-                Uri api = new Uri(CloudConfig.ReadApiUrl(root));
-                site = api.GetLeftPart(UriPartial.Authority);
-            }
-            catch (Exception) { }
-            return site + "/#/devices/" + Uri.EscapeDataString(id);
+            string api;
+            try { api = CloudConfig.ReadApiUrl(root); }
+            catch (Exception) { api = CloudConfig.DefaultApiUrl; }
+            return new Uri(api).GetLeftPart(UriPartial.Authority) + "/#/devices/" + Uri.EscapeDataString(id);
         }
 
         public static List<RecordFile> ReadAll(string dataPath, CloudState state, List<string> warnings)
@@ -251,13 +247,17 @@ namespace CompInfo
         }
     }
 
-    // cloud-config.json: address of the cloud API.
+    // Address of the cloud API. An optional cloud-config.json ({"apiUrl": "..."}) in the program folder replaces the
+    // built-in one, e.g. with a local test cloud.
     public static class CloudConfig
     {
+        public const string FileName = "cloud-config.json";
+        public const string DefaultApiUrl = "https://comp-info.chagear.top/api/client";
+
         public static string ReadApiUrl(string root)
         {
-            string path = System.IO.Path.Combine(root, "cloud-config.json");
-            if (!System.IO.File.Exists(path)) throw new FileNotFoundException(L.T("Не найден файл настроек облака: ") + path);
+            string path = System.IO.Path.Combine(root, FileName);
+            if (!System.IO.File.Exists(path)) return DefaultApiUrl;
             string url = (Files.ReadRecord(path).Text("apiUrl") ?? "").Trim().TrimEnd('/');
             // Plain http is allowed only for a local development server.
             if (!Regex.IsMatch(url, "^(https://|http://(localhost|127\\.0\\.0\\.1)(:\\d+)?/)"))
