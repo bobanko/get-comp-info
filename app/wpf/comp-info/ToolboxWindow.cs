@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Threading.Tasks;
+using System.Net.NetworkInformation;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -46,6 +48,9 @@ namespace CompInfo.Wpf
         Section current;
         TextBlock syncBadge;
         readonly InfoBar offer = new InfoBar { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 0, 12) };
+        readonly InfoBar wifiBar = new InfoBar { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 0, 12) };
+        int wifiCheck;             // the last check asked for: an older one says nothing
+        static bool wifiHidden;    // «Скрыть»: until WiFi is turned off and on again
         static bool keyAsked;      // the new key instead of an unprotected one is asked once, then on every synchronization by hand
         static string postponed;   // «Позже»: this version is not offered again until the program is restarted
 
@@ -98,6 +103,9 @@ namespace CompInfo.Wpf
             description.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
             DockPanel.SetDock(offer, Dock.Top);
             offer.Actions = OfferButtons();
+            DockPanel.SetDock(wifiBar, Dock.Top);
+            wifiBar.Actions = WifiButtons();
+            right.Children.Add(wifiBar);
             right.Children.Add(offer);
             right.Children.Add(title);
             right.Children.Add(description);
@@ -114,11 +122,14 @@ namespace CompInfo.Wpf
                 source.AddHook(DeviceHook);
                 SingleInstance.Attach(source, number => { if (number <= sections.Count) Open(sections[number - 1]); });
             };
+            Closed += delegate { NetworkChange.NetworkAddressChanged -= NetworkChanged; };
             Loaded += delegate
             {
                 AutoSync.Ended = Synced;
                 ShowSyncBadge();
                 ShowOffer();
+                NetworkChange.NetworkAddressChanged += NetworkChanged;
+                CheckWifi(0);
                 Section start = Find(startPage ?? "") ?? sections[0];
                 if (Handoff != null && start.View is Resumable resumable) resumable.Resume(Handoff);
                 Handoff = null;
@@ -138,6 +149,7 @@ namespace CompInfo.Wpf
         {
             ShowSyncBadge();
             ShowOffer();
+            CheckWifi(0);   // the office networks may have come just now
             foreach (Section s in sections)
                 if (s.Opened is SyncAware page) page.Synced();
             if (AutoSync.KeyOutdated && !keyAsked && !AutoSync.Held) AskNewKey();
@@ -157,6 +169,40 @@ namespace CompInfo.Wpf
             bool show = version != null && version != postponed && CurrentKey != "update" && !UpdateView.IsDevelopmentCopy;
             if (show) offer.Show(Severity.Info, L.T("Доступна новая версия программы ") + version, null);
             offer.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        void NetworkChanged(object sender, EventArgs e) { Dispatcher.BeginInvoke(new Action(() => CheckWifi(2000))); }
+
+        // A bar over any section: the cable of an office and WiFi are connected at once, the local network does not work.
+        // An address change comes in several events: the check waits for the last one.
+        async void CheckWifi(int delay)
+        {
+            int mine = ++wifiCheck;
+            string wifi = null;
+            try
+            {
+                await Task.Delay(delay);
+                if (mine != wifiCheck) return;
+                wifi = await Task.Run(() => WifiConflict.Read(NetworkProfiles.Read(AppPaths.File("network-profiles.json"))));
+            }
+            catch (Exception) { }
+            if (mine != wifiCheck) return;
+            if (wifi == null) wifiHidden = false;
+            else wifiBar.Show(Severity.Warning, L.T("Выключите WiFi: с ним локальная сеть ГУ не работает"), L.T("Подключены сразу кабель корпуса и WiFi: «") + wifi + "».");
+            wifiBar.Visibility = wifi != null && !wifiHidden ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        FrameworkElement WifiButtons()
+        {
+            var panel = new StackPanel { Orientation = Orientation.Horizontal };
+            var open = new Button { Content = L.T("Открыть параметры WiFi") };
+            open.SetResourceReference(StyleProperty, "AccentButton");
+            open.Click += delegate { WifiSettings.Open(); };
+            var hide = new Button { Content = L.T("Скрыть"), Margin = new Thickness(8, 0, 0, 0) };
+            hide.Click += delegate { wifiHidden = true; wifiBar.Visibility = Visibility.Collapsed; };
+            panel.Children.Add(open);
+            panel.Children.Add(hide);
+            return panel;
         }
 
         FrameworkElement OfferButtons()

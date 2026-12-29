@@ -89,6 +89,16 @@ namespace CompInfo.Wpf
         }
     }
 
+    public static class WifiSettings
+    {
+        // The page of Windows with the WiFi switch.
+        public static void Open()
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:network-wifi") { UseShellExecute = true }); }
+            catch (System.Exception) { }
+        }
+    }
+
     // An item of a drop-down list with its value.
     public class Choice
     {

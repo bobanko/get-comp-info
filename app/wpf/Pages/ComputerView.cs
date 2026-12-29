@@ -873,6 +873,7 @@ namespace CompInfo.Wpf
             bool renameFirst = RenamesFirst;
             string change = renameFirst ? "Rename" : operation;
             bool needsDomain = change == "Join" || (change == "Rename" && s.PartOfDomain && !SameName);
+            if (!confirmed && needsDomain && !policy.IsClosed(AccountDomain) && !await WifiOff(owner)) return;
             // a password not typed yet: the dialog of Windows now
             if (operation == "Leave" && (!localAccount.HasPassword || localAccount.User.Length == 0) && !localAccount.Ask()) return;
             if (needsDomain && (!domainAccount.HasPassword || domainAccount.User.Length == 0) && !domainAccount.Ask()) return;
@@ -1005,6 +1006,22 @@ namespace CompInfo.Wpf
                 // after this method: the page is free again by then
                 if (rejected != null) Dispatcher.BeginInvoke(new Action(() => OfferAnotherAccount(rejected)));
             }
+        }
+
+        // The domain is reached over the local network, which does not work while WiFi is connected.
+        // False: the user goes to turn it off and applies the form again.
+        async Task<bool> WifiOff(Window owner)
+        {
+            string wifi = null;
+            apply.IsEnabled = false;   // no second click meanwhile
+            try { wifi = await Task.Run(() => WifiConflict.Connected(Adapter.List())); }
+            catch (Exception) { }
+            finally { UpdatePreview(); }
+            if (wifi == null) return true;
+            int answer = Dialog.Choose(owner, Title, L.T("Подключён WiFi: «") + wifi + L.T("». Пока он работает, локальная сеть ГУ не работает и домен может быть недоступен.\n\nВыключите WiFi и повторите."),
+                Severity.Warning, L.T("Открыть параметры WiFi"), L.T("Продолжить с WiFi"), L.T("Отмена"));
+            if (answer == 0) WifiSettings.Open();
+            return answer == 1;
         }
 
         void OfferAnotherAccount(string reason)

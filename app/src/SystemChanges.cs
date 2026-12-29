@@ -205,6 +205,34 @@ namespace CompInfo
         }
     }
 
+    // The local network of the offices does not work while WiFi is connected: the user has to turn WiFi off. A WiFi that is on
+    // without a connection does no harm, and Windows does not tell it from one turned off.
+    public static class WifiConflict
+    {
+        // Name of the connected WiFi adapter, or null.
+        public static string Connected(IEnumerable<Adapter> adapters)
+        {
+            foreach (Adapter a in adapters) if (a.Hardware && a.Wifi && a.Status == "Up") return a.Name;
+            return null;
+        }
+
+        // The same, but only when a cable with an office address is connected too: elsewhere WiFi is in nobody's way.
+        public static string WithOffice(ICollection<Adapter> adapters, NetworkProfiles profiles, Func<Adapter, string> address)
+        {
+            string wifi = Connected(adapters);
+            if (wifi == null) return null;
+            foreach (Adapter a in adapters)
+                if (a.Hardware && a.Wired && !a.Wifi && a.Status == "Up" && profiles.IsOfficeAddress(address(a))) return wifi;
+            return null;
+        }
+
+        // Now, on this computer. Runs on a worker thread (WMI).
+        public static string Read(NetworkProfiles profiles)
+        {
+            return WithOffice(Adapter.List(), profiles, delegate (Adapter a) { LanSetup.State s = LanSetup.Read(a.Guid); return s == null ? null : s.Ip; });
+        }
+    }
+
     // Naming rules of the unit.
     public class ComputerPolicy
     {

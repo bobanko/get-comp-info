@@ -269,6 +269,20 @@ namespace CompInfo
             WriteRecord(data, "OWN.json", "{\"computerId\":\"OWN\",\"hostname\":\"IF-042-OWN\",\"ip\":\"10.112.171.132\"}");
             WriteRecord(data, "C.json", "{\"computerId\":\"C\",\"ip\":null}");
             File.WriteAllText(Path.Combine(data, "broken.json"), "{", Encoding.UTF8);
+            Adapter cable = new Adapter { Name = "Ethernet", Hardware = true, Wired = true, Status = "Up" }, wifi = new Adapter { Name = "Wi-Fi", Hardware = true, Wifi = true, Status = "Up" },
+                tap = new Adapter { Name = "TAP", Wired = true, Status = "Up" };
+            string cableIp = "10.112.171.130";
+            Func<Adapter, string> ipOf = delegate (Adapter a) { return a == wifi ? "192.168.1.5" : a == tap ? "10.112.171.140" : cableIp; };
+            Check(WifiConflict.WithOffice(new[] { cable, wifi }, p, ipOf) == "Wi-Fi", "WiFi next to the office cable");
+            Check(WifiConflict.WithOffice(new[] { tap, wifi }, p, ipOf) == null, "WiFi with VPN is not a conflict");
+            cableIp = "192.168.1.6";
+            Check(WifiConflict.WithOffice(new[] { cable, wifi }, p, ipOf) == null, "a cable of another network");
+            cableIp = null;
+            Check(WifiConflict.WithOffice(new[] { cable, wifi }, p, ipOf) == null, "a cable without an address");
+            cableIp = "10.112.171.130"; cable.Status = "Disconnected";
+            Check(WifiConflict.WithOffice(new[] { cable, wifi }, p, ipOf) == null && WifiConflict.Connected(new[] { cable, wifi }) == "Wi-Fi", "an unplugged cable");
+            cable.Status = "Up"; wifi.Status = "Disconnected";
+            Check(WifiConflict.WithOffice(new[] { cable, wifi }, p, ipOf) == null && WifiConflict.Connected(new[] { cable, wifi }) == null, "WiFi without a connection");
             AddressBook book = AddressBook.Read(data, Path.Combine(data, "OWN.json"));
             Check(book.Owner("10.112.171.130") == "FR-042-A" && book.Owner("10.112.171.132") == null, "own record does not take its address");
             Check(book.Names.Contains("FR-042-A") && !book.Names.Contains("IF-042-OWN"), "names of the other computers");
