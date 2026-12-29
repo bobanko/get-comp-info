@@ -5,9 +5,12 @@ import { releaseApi, suspectorApi, suspectorReleaseApi } from './releases';
 import { consoleApi } from './routes/console';
 import { webApi } from './routes/web';
 import type { AppEnv } from './types';
+import { zayavkiApi } from './zayavki';
 
 const app = new Hono<AppEnv>();
 
+// (before the Comp Info API, whose key check covers all of /api/client)
+app.route('/api/client/zayavki', zayavkiApi);
 app.route('/api/client', consoleApi);
 app.route('/api/web', webApi);
 app.route('/api/release', releaseApi);

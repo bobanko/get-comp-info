@@ -117,8 +117,10 @@ export async function validatePackage(bytes: Uint8Array, allowedFile: (path: str
   return { ...manifest, notes: manifest.notes ?? [] };
 }
 
-export async function getCurrentRelease(db: D1Database) {
-  const row = await db.prepare(`SELECT ${RELEASE_COLUMNS} FROM program_releases WHERE is_current = 1`).first<ReleaseRow>();
+export type ReleaseTable = 'program_releases' | 'suspector_releases' | 'zayavki_releases';
+
+export async function getCurrentRelease(db: D1Database, table: ReleaseTable = 'program_releases') {
+  const row = await db.prepare(`SELECT ${RELEASE_COLUMNS} FROM ${table} WHERE is_current = 1`).first<ReleaseRow>();
   return row ? toRelease(row) : null;
 }
 
@@ -175,8 +177,6 @@ export async function getReleaseFor(db: D1Database, version: string | null) {
     .sort((a, b) => compareVersions(b.version, a.version))[0];
   return toRelease(fallback ?? current);
 }
-
-type ReleaseTable = 'program_releases' | 'suspector_releases';
 
 export async function listReleases(db: D1Database, table: ReleaseTable = 'program_releases') {
   const { results } = await db.prepare(`SELECT ${RELEASE_COLUMNS} FROM ${table} ORDER BY published_at DESC`).all<ReleaseRow>();
@@ -258,8 +258,8 @@ function githubJwks(env: Env): JWTVerifyGetKey {
   return githubKeys;
 }
 
-// GitHub Actions OIDC token of a tag push in the release repository: no shared secret needed.
-export const releaseAuth = createMiddleware<AppEnv>(async (c, next) => {
+// GitHub Actions OIDC token of a tag push in the given repository: no shared secret needed. No repository — nobody may publish.
+export const githubReleaseAuth = (repositoryOf: (env: Env) => string | undefined) => createMiddleware<AppEnv>(async (c, next) => {
   const hostname = new URL(c.req.url).hostname;
   if (c.env.DEV_AUTH_EMAIL && (hostname === 'localhost' || hostname === '127.0.0.1')) {
     // Local development: publish without GitHub.
@@ -275,7 +275,8 @@ export const releaseAuth = createMiddleware<AppEnv>(async (c, next) => {
   } catch {
     fail(401, 'invalid_token', 'The GitHub OIDC token is invalid.');
   }
-  if (String(claims.repository ?? '').toLowerCase() !== c.env.RELEASE_REPOSITORY.toLowerCase()) {
+  const repository = repositoryOf(c.env);
+  if (!repository || String(claims.repository ?? '').toLowerCase() !== repository.toLowerCase()) {
     fail(403, 'forbidden', 'Releases can be published only from the program repository.');
   }
   if (claims.ref_type !== 'tag' || typeof claims.ref !== 'string' || !claims.ref.startsWith('refs/tags/')) {
@@ -284,6 +285,8 @@ export const releaseAuth = createMiddleware<AppEnv>(async (c, next) => {
   c.set('releaseTag', claims.ref.slice('refs/tags/'.length));
   await next();
 });
+
+export const releaseAuth = githubReleaseAuth((env) => env.RELEASE_REPOSITORY);
 
 export const releaseApi = new Hono<AppEnv>();
 

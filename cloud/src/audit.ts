@@ -18,7 +18,8 @@ export type AuditAction =
   | 'item.update'
   | 'item.delete'
   | 'release.current'
-  | 'suspector-release.current';
+  | 'suspector-release.current'
+  | 'zayavki-release.current';
 
 // Records an action of the signed-in user after it is done. A failed write is logged and does not undo or fail
 // the action: the journal must never stop people from working.
@@ -41,7 +42,7 @@ export type JournalCategory = 'devices' | 'access' | 'programs';
 
 export interface JournalEntry {
   at: string;
-  kind: 'audit' | 'device' | 'settings' | 'release' | 'suspector-release';
+  kind: 'audit' | 'device' | 'settings' | 'release' | 'suspector-release' | 'zayavki-release';
   category: JournalCategory;
   action: string;
   actor: string;
@@ -52,6 +53,7 @@ export interface JournalEntry {
   details: Record<string, unknown> | null;
 }
 
+// (The releases are one part of their own: D1 allows only five parts of a UNION.)
 // Every kind of entry as the same columns. seq is the rowid inside its table: with at and kind it orders entries
 // of the same moment (one console sync writes many) and makes the cursor of the next page exact.
 const JOURNAL = `
@@ -69,13 +71,11 @@ const JOURNAL = `
          json_object('revision', s.revision)
     FROM settings_history s LEFT JOIN users u ON u.email = s.changed_by
   UNION ALL
-  SELECT r.published_at, 'release', r.rowid, 'programs', 'publish', 'GitHub Actions', NULL, NULL, 'github', r.version,
+  SELECT r.published_at, r.kind, r.seq, 'programs', 'publish', 'GitHub Actions', NULL, NULL, 'github', r.version,
          json_object('commit', r.commit_sha)
-    FROM program_releases r
-  UNION ALL
-  SELECT r.published_at, 'suspector-release', r.rowid, 'programs', 'publish', 'GitHub Actions', NULL, NULL, 'github', r.version,
-         json_object('commit', r.commit_sha)
-    FROM suspector_releases r`;
+    FROM (SELECT 'release' AS kind, rowid AS seq, published_at, version, commit_sha FROM program_releases
+          UNION ALL SELECT 'suspector-release', rowid, published_at, version, commit_sha FROM suspector_releases
+          UNION ALL SELECT 'zayavki-release', rowid, published_at, version, commit_sha FROM zayavki_releases) r`;
 
 interface JournalRow {
   at: string;

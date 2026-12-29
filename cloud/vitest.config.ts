@@ -27,6 +27,7 @@ export default defineConfig(async () => {
             ACCESS_AUD: 'test-aud',
             ACCESS_JWKS: JSON.stringify({ keys: [publicJwk] }),
             DEV_AUTH_EMAIL: 'dev@example.com',
+            ZAYAVKI_REPOSITORY: 'example/private-program',
             GITHUB_OIDC_JWKS: JSON.stringify({ keys: [githubPublicJwk] }),
             TEST_GITHUB_PRIVATE_JWK: JSON.stringify(githubPrivateJwk),
           },

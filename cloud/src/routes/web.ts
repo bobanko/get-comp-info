@@ -29,7 +29,7 @@ import {
 } from '../people';
 import { getSetting, getSettingHistory, NETWORK_KEY, putSetting, validateNetworkSettings, type NetworkSettings } from '../settings';
 import { TRIGGER_WORDS_KEY, validateTriggerWords, type TriggerWordsValue } from '../trigger-words';
-import { hasRole, isRole, toUser, type AppEnv, type UserRow } from '../types';
+import { hasRole, isRole, KEY_SCOPES, toUser, type AppEnv, type KeyScope, type UserRow } from '../types';
 import { writeResponse } from './console';
 
 const MAX_LABEL_LENGTH = 100;
@@ -104,6 +104,7 @@ interface KeyRow {
   created_at: string;
   last_used_at: string | null;
   revoked_at: string | null;
+  scope: KeyScope;
 }
 
 function toKey(row: KeyRow) {
@@ -114,6 +115,7 @@ function toKey(row: KeyRow) {
     createdAt: row.created_at,
     lastUsedAt: row.last_used_at,
     revokedAt: row.revoked_at,
+    scope: row.scope,
   };
 }
 
@@ -121,7 +123,7 @@ webApi.get('/keys', async (c) => {
   requireRole(c, 'harvester');
   const all = c.req.query('all') === '1';
   if (all) requireRole(c, 'admin');
-  const columns = 'id, user_email, label, created_at, last_used_at, revoked_at';
+  const columns = 'id, user_email, label, created_at, last_used_at, revoked_at, scope';
   const statement = all
     ? c.env.DB.prepare(`SELECT ${columns} FROM api_keys ORDER BY created_at DESC`)
     : c.env.DB.prepare(`SELECT ${columns} FROM api_keys WHERE user_email = ? ORDER BY created_at DESC`).bind(
@@ -143,7 +145,7 @@ function keyLabel(body: Record<string, unknown>): string {
 async function ownKey(c: Context<AppEnv>, id: string): Promise<KeyRow> {
   const user = c.get('user');
   const row = await c.env.DB.prepare(
-    'SELECT id, user_email, label, created_at, last_used_at, revoked_at FROM api_keys WHERE id = ?',
+    'SELECT id, user_email, label, created_at, last_used_at, revoked_at, scope FROM api_keys WHERE id = ?',
   )
     .bind(id)
     .first<KeyRow>();
@@ -155,7 +157,11 @@ async function ownKey(c: Context<AppEnv>, id: string): Promise<KeyRow> {
 
 webApi.post('/keys', async (c) => {
   requireRole(c, 'harvester');
-  const label = keyLabel(await readJsonObject(c));
+  const body = await readJsonObject(c);
+  const label = keyLabel(body);
+  const scope = (body.scope ?? 'full') as KeyScope;
+  if (!KEY_SCOPES.includes(scope)) fail(400, 'invalid_scope', 'Unknown kind of key.');
+  if (scope !== 'full') requireRole(c, 'admin');
   const key = generateApiKey();
   const row: KeyRow = {
     id: crypto.randomUUID(),
@@ -164,11 +170,12 @@ webApi.post('/keys', async (c) => {
     created_at: nowIso(),
     last_used_at: null,
     revoked_at: null,
+    scope,
   };
-  await c.env.DB.prepare('INSERT INTO api_keys (id, user_email, label, key_hash, created_at) VALUES (?, ?, ?, ?, ?)')
-    .bind(row.id, row.user_email, row.label, await sha256Hex(key), row.created_at)
+  await c.env.DB.prepare('INSERT INTO api_keys (id, user_email, label, key_hash, created_at, scope) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(row.id, row.user_email, row.label, await sha256Hex(key), row.created_at, row.scope)
     .run();
-  await audit(c, 'key.create', row.id, { label: row.label, owner: row.user_email });
+  await audit(c, 'key.create', row.id, { label: row.label, owner: row.user_email, ...(scope === 'full' ? {} : { scope }) });
   // The key itself is returned only once and never stored.
   return c.json({ ...toKey(row), key }, 201);
 });
@@ -479,6 +486,18 @@ webApi.post('/suspector-releases/:version/make-current', async (c) => {
   if (!(await makeCurrent(c.env.DB, c.req.param('version'), 'suspector_releases'))) fail(404, 'not_found', 'No such SUSpector version.');
   await audit(c, 'suspector-release.current', c.req.param('version'));
   return c.json({ current: await getCurrentSuspectorRelease(c.env.DB) });
+});
+
+webApi.get('/zayavki-releases', async (c) => {
+  requireRole(c, 'admin');
+  return c.json({ releases: await listReleases(c.env.DB, 'zayavki_releases') });
+});
+
+webApi.post('/zayavki-releases/:version/make-current', async (c) => {
+  requireRole(c, 'admin');
+  if (!(await makeCurrent(c.env.DB, c.req.param('version'), 'zayavki_releases'))) fail(404, 'not_found', 'No such version.');
+  await audit(c, 'zayavki-release.current', c.req.param('version'));
+  return c.json({ current: await getCurrentRelease(c.env.DB, 'zayavki_releases') });
 });
 
 // ---------- Journal: who did what, newest first ----------

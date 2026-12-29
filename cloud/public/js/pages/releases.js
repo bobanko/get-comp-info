@@ -8,10 +8,12 @@ export async function renderReleases(context) {
   replace(main, h('p', { class: 'muted' }, t('Загрузка версий…')));
   let releases;
   let suspector;
+  let zayavki;
   try {
-    [releases, suspector] = await Promise.all([api('/releases'), api('/suspector-releases')]);
+    [releases, suspector, zayavki] = await Promise.all([api('/releases'), api('/suspector-releases'), api('/zayavki-releases')]);
     releases = releases.releases;
     suspector = suspector.releases;
+    zayavki = zayavki.releases;
   } catch (error) {
     replace(main, h('h1', {}, t('Версии программ')), errorBox(error, () => renderReleases(context)));
     return;
@@ -50,6 +52,11 @@ export async function renderReleases(context) {
     suspector.length === 0
       ? h('section', { class: 'panel' }, h('p', { class: 'empty' }, t('Версий SUSpector пока нет: они появятся со следующим тегом vВЕРСИЯ.')))
       : releaseCards(context, suspector, SUSPECTOR),
+    h('h2', { class: 'section-title' }, t('«Заявки»')),
+    h('p', { class: 'lead' }, t('Закрытая программа из своего репозитория: скачивается только с ключом «Заявок». Установленную версию она заменяет лишь более новой, поэтому после неудачной версии выпустите следующую.')),
+    zayavki.length === 0
+      ? h('section', { class: 'panel' }, h('p', { class: 'empty' }, t('Версий «Заявок» пока нет.')))
+      : releaseCards(context, zayavki, ZAYAVKI),
   );
 }
 
@@ -65,6 +72,12 @@ const SUSPECTOR = {
   path: '/suspector-releases',
   confirm: (version) => f('Сделать текущей версию SUSpector {0}? Её будут скачивать со страницы, и кнопка «Обновление» в SUSpector предложит её установить.', version),
   done: (version) => f('Текущая версия SUSpector: {0}', version),
+};
+
+const ZAYAVKI = {
+  path: '/zayavki-releases',
+  confirm: (version) => f('Сделать текущей версию «Заявок» {0}? Её получат только программы с более старой версией.', version),
+  done: (version) => f('Текущая версия «Заявок»: {0}', version),
 };
 
 // One card per version, the newest first: version and state, then date, commit and size, then what is new.

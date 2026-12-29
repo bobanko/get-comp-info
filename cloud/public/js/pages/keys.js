@@ -18,6 +18,13 @@ export async function renderKeys(context) {
   }
 
   const label = h('input', { name: 'label', placeholder: t('Например: Флешка Сергея'), maxlength: '100', required: true, 'aria-label': t('Название ключа') });
+  // Keys of «Заявки» open only its updates; admins make them.
+  const scope = hasRole(me, 'admin') && h(
+    'select',
+    { name: 'scope', 'aria-label': t('Для чего ключ') },
+    h('option', { value: 'full' }, t('Comp Info: синхронизация и обновления')),
+    h('option', { value: 'zayavki' }, t('«Заявки»: только обновления')),
+  );
   const createButton = h('button', { class: 'button primary', type: 'submit' }, t('Создать ключ'));
   const form = h(
     'form',
@@ -27,7 +34,7 @@ export async function renderKeys(context) {
         event.preventDefault();
         createButton.disabled = true;
         try {
-          state.created = await api('/keys', { method: 'POST', body: { label: label.value } });
+          state.created = await api('/keys', { method: 'POST', body: { label: label.value, ...(scope ? { scope: scope.value } : {}) } });
           await renderKeys(context);
         } catch (error) {
           createButton.disabled = false;
@@ -36,6 +43,7 @@ export async function renderKeys(context) {
       },
     },
     label,
+    scope,
     createButton,
   );
 
@@ -98,19 +106,23 @@ function newKeyPanel(created) {
     { class: 'panel new-key', role: 'status' },
     h('h2', {}, f('Ключ «{0}» создан', created.label)),
     h('div', { class: 'key-row' }, h('code', { class: 'key' }, created.key), copyButton),
-    h(
-      'p',
-      {},
-      t('Скопируйте его сейчас: ключ показывается только один раз. Введите ключ при синхронизации — программа предложит сохранить его в файл '),
-      h('code', {}, 'cloud-key.txt'),
-      t('. Не пересылайте ключ в мессенджерах.'),
-    ),
+    created.scope === 'zayavki'
+      ? h('p', {}, t('Скопируйте его сейчас: ключ показывается только один раз. Введите его в «Заявках»: «Про програму» → «Ввести ключ». Он открывает только обновления этой программы.'))
+      : h(
+          'p',
+          {},
+          t('Скопируйте его сейчас: ключ показывается только один раз. Введите ключ при синхронизации — программа предложит сохранить его в файл '),
+          h('code', {}, 'cloud-key.txt'),
+          t('. Не пересылайте ключ в мессенджерах.'),
+        ),
   );
 }
 
 // The name of a key, or the rename form for the key being renamed: Enter saves, Escape cancels.
 function nameCell(context, key) {
-  if (state.renaming !== key.id) return h('td', { class: 'key-name' }, key.label);
+  if (state.renaming !== key.id) {
+    return h('td', { class: 'key-name' }, key.label, key.scope === 'zayavki' && [' ', h('span', { class: 'badge badge-muted' }, t('только «Заявки»'))]);
+  }
   const cancel = () => {
     state.renaming = null;
     renderKeys(context);
@@ -208,7 +220,10 @@ function keysTable(context, keys) {
                   {
                     class: 'button danger small',
                     onclick: async () => {
-                      if (!confirm(f('Отозвать ключ «{0}»? Программа с этим ключом больше не сможет синхронизироваться.', key.label))) return;
+                      const question = key.scope === 'zayavki'
+                        ? f('Отозвать ключ «{0}»? «Заявки» с этим ключом больше не смогут обновляться.', key.label)
+                        : f('Отозвать ключ «{0}»? Программа с этим ключом больше не сможет синхронизироваться.', key.label);
+                      if (!confirm(question)) return;
                       try {
                         await api('/keys/' + encodeURIComponent(key.id), { method: 'DELETE' });
                         toast(t('Ключ отозван.'));

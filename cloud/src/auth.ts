@@ -4,22 +4,23 @@ import { createMiddleware } from 'hono/factory';
 import { createLocalJWKSet, createRemoteJWKSet, jwtVerify, type JSONWebKeySet, type JWTVerifyGetKey } from 'jose';
 import { sha256Hex } from './crypto';
 import { fail, nowIso } from './http';
-import { hasRole, toUser, type AppEnv, type UserRow } from './types';
+import { hasRole, toUser, type AppEnv, type KeyScope, type UserRow } from './types';
 
 // Console requests: "Authorization: Bearer <personal key>".
-export const consoleAuth = createMiddleware<AppEnv>(async (c, next) => {
+// A key opens only what its scope is for: a key of «Заявки» no Comp Info data, and the other way round.
+export const keyAuth = (scope: KeyScope) => createMiddleware<AppEnv>(async (c, next) => {
   const match = /^Bearer\s+(\S+)$/i.exec(c.req.header('Authorization') ?? '');
   if (!match) {
     fail(401, 'unauthorized', 'A personal access key is required.');
   }
   const keyHash = await sha256Hex(match[1]);
   const row = await c.env.DB.prepare(
-    `SELECT k.id AS key_id, k.label AS key_label, u.*
+    `SELECT k.id AS key_id, k.label AS key_label, k.scope AS key_scope, u.*
        FROM api_keys k JOIN users u ON u.email = k.user_email
       WHERE k.key_hash = ? AND k.revoked_at IS NULL`,
   )
     .bind(keyHash)
-    .first<UserRow & { key_id: string; key_label: string }>();
+    .first<UserRow & { key_id: string; key_label: string; key_scope: KeyScope }>();
   if (!row) {
     fail(401, 'invalid_key', 'The key is wrong or revoked.');
   }
@@ -27,7 +28,11 @@ export const consoleAuth = createMiddleware<AppEnv>(async (c, next) => {
   if (!user.active) {
     fail(403, 'user_disabled', 'The user is disabled.');
   }
-  if (!hasRole(user, 'harvester')) {
+  if (row.key_scope !== scope) {
+    fail(403, 'key_scope', 'This key is for another program.');
+  }
+  // (only admins make keys of «Заявки»)
+  if (!hasRole(user, scope === 'zayavki' ? 'admin' : 'harvester')) {
     fail(403, 'forbidden', 'The user role gives no access from the console.');
   }
   c.set('user', user);
@@ -37,6 +42,8 @@ export const consoleAuth = createMiddleware<AppEnv>(async (c, next) => {
   );
   await next();
 });
+
+export const consoleAuth = keyAuth('full');
 
 // Pending requests kept at most, so strangers cannot flood the admin's list.
 export const MAX_PENDING_REQUESTS = 100;

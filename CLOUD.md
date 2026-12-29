@@ -71,7 +71,8 @@ api_keys (
   key_hash      TEXT NOT NULL,     -- SHA-256 ключа; сам ключ не хранится
   created_at    TEXT NOT NULL,
   last_used_at  TEXT,
-  revoked_at    TEXT
+  revoked_at    TEXT,
+  scope         TEXT NOT NULL      -- full — Comp Info; zayavki — только версии «Заявок» (миграция 0010, ZAYAVKI.md)
 )
 
 -- Версии программы
@@ -105,7 +106,7 @@ audit_log (
   at       TEXT NOT NULL,
   actor    TEXT NOT NULL,      -- почта того, кто это сделал
   action   TEXT NOT NULL,      -- key.create, key.revoke, user.create, user.update, access.reject,
-                               -- release.current, suspector-release.current, person.create/update/delete
+                               -- release.current, suspector-release.current, zayavki-release.current, person.create/update/delete
   target   TEXT,               -- id ключа, почта, версия
   details  TEXT                -- JSON: название и владелец ключа, имя и роль; у user.update только изменённое, [было, стало]
 )

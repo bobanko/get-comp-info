@@ -6,6 +6,9 @@ interface OptionalEnv {
   DEV_AUTH_EMAIL?: string;
   // JSON Web Key Set used instead of GitHub's OIDC public keys (tests only).
   GITHUB_OIDC_JWKS?: string;
+  // Private GitHub repository whose tag builds may publish «Заявки» (a secret: wrangler secret put ZAYAVKI_REPOSITORY).
+  // Not set — nobody may.
+  ZAYAVKI_REPOSITORY?: string;
 }
 
 interface Env extends OptionalEnv {}

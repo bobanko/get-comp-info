@@ -541,12 +541,16 @@ export function journalLine(entry) {
       return { what: t('Опубликована версия Тулбокса'), ...object(entry.target) };
     case 'suspector-release:publish':
       return { what: t('Опубликована версия SUSpector'), ...object(entry.target) };
+    case 'zayavki-release:publish':
+      return { what: t('Опубликована версия «Заявок»'), ...object(entry.target) };
     case 'audit:release.current':
       return { what: t('Текущая версия Тулбокса'), ...object(entry.target) };
     case 'audit:suspector-release.current':
       return { what: t('Текущая версия SUSpector'), ...object(entry.target) };
+    case 'audit:zayavki-release.current':
+      return { what: t('Текущая версия «Заявок»'), ...object(entry.target) };
     case 'audit:key.create':
-      return { what: t('Создан ключ'), ...object(keyName(d.label, d, entry.actor)) };
+      return { what: d.scope === 'zayavki' ? t('Создан ключ обновлений «Заявок»') : t('Создан ключ'), ...object(keyName(d.label, d, entry.actor)) };
     case 'audit:key.revoke':
       return { what: t('Отозван ключ'), ...object(keyName(d.label, d, entry.actor)) };
     case 'audit:key.rename': {
@@ -625,6 +629,6 @@ export function journalActor(entry) {
 }
 
 export function journalActorTitle(entry) {
-  if (entry.kind === 'release' || entry.kind === 'suspector-release') return '';
+  if (['release', 'suspector-release', 'zayavki-release'].includes(entry.kind)) return '';
   return authorTitle(entry.actorName, entry.actor, entry.actorKey, entry.source);
 }

@@ -10,6 +10,9 @@ export interface User {
   createdAt: string;
 }
 
+export const KEY_SCOPES = ['full', 'zayavki'] as const;
+export type KeyScope = (typeof KEY_SCOPES)[number];
+
 export interface ApiKeyInfo {
   id: string;
   label: string;
