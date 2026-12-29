@@ -45,6 +45,8 @@ namespace CompInfo.Wpf
         readonly ContentControl host = new ContentControl { Focusable = false };
         Section current;
         TextBlock syncBadge;
+        readonly InfoBar offer = new InfoBar { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 0, 12) };
+        static string postponed;   // «Позже»: this version is not offered again until the program is restarted
 
         public ToolboxWindow(string startPage)
         {
@@ -93,6 +95,9 @@ namespace CompInfo.Wpf
             DockPanel.SetDock(title, Dock.Top);
             DockPanel.SetDock(description, Dock.Top);
             description.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            DockPanel.SetDock(offer, Dock.Top);
+            offer.Actions = OfferButtons();
+            right.Children.Add(offer);
             right.Children.Add(title);
             right.Children.Add(description);
             right.Children.Add(host);
@@ -112,6 +117,7 @@ namespace CompInfo.Wpf
             {
                 AutoSync.Ended = Synced;
                 ShowSyncBadge();
+                ShowOffer();
                 Section start = Find(startPage ?? "") ?? sections[0];
                 if (Handoff != null && start.View is Resumable resumable) resumable.Resume(Handoff);
                 Handoff = null;
@@ -130,8 +136,39 @@ namespace CompInfo.Wpf
         void Synced()
         {
             ShowSyncBadge();
+            ShowOffer();
             foreach (Section s in sections)
                 if (s.Opened is SyncAware page) page.Synced();
+        }
+
+        // A bar over the section: a new version of the program (found by the synchronization or by AutoSync alone).
+        void ShowOffer()
+        {
+            string version = AutoSync.NewVersion;
+            bool show = version != null && version != postponed && CurrentKey != "update" && !UpdateView.IsDevelopmentCopy;
+            if (show) offer.Show(Severity.Info, L.T("Доступна новая версия программы ") + version, null);
+            offer.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        FrameworkElement OfferButtons()
+        {
+            var panel = new StackPanel { Orientation = Orientation.Horizontal };
+            var open = new Button { Content = L.T("Посмотреть обновление") };
+            open.SetResourceReference(StyleProperty, "AccentButton");
+            open.Click += delegate { OpenUpdate(); };
+            var later = new Button { Content = L.T("Позже"), Margin = new Thickness(8, 0, 0, 0) };
+            later.Click += delegate { postponed = AutoSync.NewVersion; ShowOffer(); };
+            panel.Children.Add(open);
+            panel.Children.Add(later);
+            return panel;
+        }
+
+        // «Обновление» with the check started; nothing is installed without its button.
+        void OpenUpdate()
+        {
+            Section update = Find("update");
+            Open(update);
+            if (current == update) ((UpdateView)update.View).Offered();
         }
 
         // The globe of «Синхронизация» is orange while the automatic synchronization waits for the user.
@@ -221,7 +258,7 @@ namespace CompInfo.Wpf
                 new Section { Key = "database", Title = L.T("База устройств"), Icon = Glyph.Database, Create = () => new DatabaseView(),
                     Description = L.T("Записи, сохранённые в этой копии программы. Двойной щелчок или Enter открывает карточку компьютера.") },
                 new Section { Key = "sync", Title = L.T("Синхронизация с облаком"), NavTitle = L.T("Синхронизация"), Icon = Glyph.Sync, NeedsInternet = true,
-                    Create = () => new SyncView { UpdateRequested = () => window.Open(window.Find("update")) },
+                    Create = () => new SyncView { UpdateRequested = window.OpenUpdate },
                     Description = L.T("Отправляет новые и изменённые записи в облако и загружает базу из облака. Нужен интернет и личный ключ доступа.") },
                 new Section { Key = "update", Title = L.T("Обновление программы"), NavTitle = L.T("Обновление"), Icon = Glyph.Update, NeedsInternet = true, Create = () => new UpdateView(),
                     Description = L.T("Проверяет новую версию в облаке и устанавливает её в эту копию программы. Данные (папка data) не меняются.") },
@@ -253,6 +290,7 @@ namespace CompInfo.Wpf
                 title.Text = s.Title;
                 description.Text = s.Describe == null ? s.Description : s.Describe();
                 foreach (KeyValuePair<Section, Button> pair in items) Mark(pair.Key, pair.Value, pair.Key == s);
+                ShowOffer();
                 if (s.Key == "domain" || s.Key == "lan" || s.Key == "database") AutoSync.DataNeeded();
             }
             if (s.Page != null) Dispatcher.BeginInvoke(new Action(() => s.Page.Opened()), System.Windows.Threading.DispatcherPriority.Loaded);

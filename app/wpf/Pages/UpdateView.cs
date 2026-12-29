@@ -71,7 +71,13 @@ namespace CompInfo.Wpf
 
         public void DevicesChanged() { }
 
-        static bool IsDevelopmentCopy { get { return Directory.Exists(Path.Combine(AppPaths.Root, ".git")); } }
+        // Opened from the offer of a new version: checks at once, so «Что нового» and the button to install are there.
+        public void Offered()
+        {
+            if (!running && install.Visibility != Visibility.Visible && restart.Visibility != Visibility.Visible) Check();
+        }
+
+        public static bool IsDevelopmentCopy { get { return Directory.Exists(Path.Combine(AppPaths.Root, ".git")); } }
 
         void Busy(bool value)
         {
@@ -151,6 +157,7 @@ namespace CompInfo.Wpf
                 try { if (await Task.Run(() => client.UpdateNetworkProfiles(root)) == "updated") profiles = L.T("\r\nПрофили сети обновлены."); }
                 catch (Exception e) { profiles = L.T("\r\nПрофили сети не загружены: ") + e.Message + L.T(". Они обновятся при синхронизации."); }
                 install.Visibility = Visibility.Collapsed;
+                AutoSync.InstalledVersion = version;
                 status.Show(Severity.Success, Glyph.Check, L.T("Программа обновлена до версии ") + version + L.T(". Файлов установлено: ") + result.Installed +
                     (result.Removed.Count > 0 ? L.T(". Удалены устаревшие: ") + string.Join(", ", result.Removed) : "") +
                     L.T(".\r\nПрежняя версия сохранена в ") + result.Backup + profiles + L.T("\r\nПерезапустите программу, чтобы работать в новой версии."));

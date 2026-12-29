@@ -1178,6 +1178,7 @@ namespace CompInfo
                 Directory.CreateDirectory(data);
                 Files.WriteJson(Path.Combine(root, "cloud-config.json"), Json.ParseObject("{\"apiUrl\":\"" + cloud.ApiUrl + "\"}"));
                 CloudClient.SaveKey(root, FakeCloud.Key);
+                cloud.LatestVersion = "2099.1.1.1";   // offered by the main window
                 Files.WriteJson(Path.Combine(data, "A.json"), Rec("A", "IF-042-PC1", "кабинет 12"));
                 Files.WriteJson(Path.Combine(data, "B.json"), Rec("B", "IF-042-PC2", ""));
                 new CloudSync(root, new CloudClient(cloud.ApiUrl, FakeCloud.Key), new ScriptedQuestions()).Run();
@@ -1251,6 +1252,13 @@ namespace CompInfo
                     Files.WriteJson(a, Rec("A", "pc-a", "1"));
                     new CloudSync(root, client, new SilentQuestions()).Run();
                     Check(cloud.Devices["A"].Data.Text("comment") == "1", "the silent synchronization sends");
+                    Check(client.NewVersion() == null, "no published version");
+                    cloud.LatestVersion = AppVersion.Text;
+                    Check(client.NewVersion() == null, "the same version is not offered");
+                    cloud.LatestVersion = "2020.1.1.1";
+                    Check(client.NewVersion() == null, "an older one neither");
+                    cloud.LatestVersion = "2099.1.1.1";
+                    Check(client.NewVersion() == "2099.1.1.1" && new CloudSync(root, client, new SilentQuestions()).Run().NewVersion == "2099.1.1.1", "a newer version is found");
 
                     // the record is saved while it is being sent
                     Files.WriteJson(a, Rec("A", "pc-a", "2"));

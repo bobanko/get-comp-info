@@ -218,6 +218,14 @@ namespace CompInfo
             if (r.Status == 404) return null;
             throw new IOException(r.ErrorMessage);
         }
+
+        // The current version in the cloud when it is newer than this program, otherwise null.
+        public string NewVersion()
+        {
+            JsonObject release = LatestRelease();
+            string version = release == null ? null : release.Text("version");
+            return version != null && ProgramUpdate.IsNewer(version, AppVersion.Text) ? version : null;
+        }
     }
 
     // Comparison and merge of two versions of a record.
@@ -419,8 +427,7 @@ namespace CompInfo
             // A newer program version is only a hint: failing to check it must not fail the sync.
             try
             {
-                JsonObject release = client.LatestRelease();
-                if (release != null && ProgramUpdate.IsNewer(release.Text("version"), AppVersion.Text)) Counts.NewVersion = release.Text("version");
+                Counts.NewVersion = client.NewVersion();
             }
             catch (Exception) { }
             return Counts;

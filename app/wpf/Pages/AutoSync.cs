@@ -17,7 +17,12 @@ namespace CompInfo.Wpf
         static readonly SemaphoreSlim gate = new SemaphoreSlim(1, 1);
         static DispatcherTimer timer;
         static bool enabled = true, notify;
-        static string rejectedKey;
+        static string rejectedKey, newVersion;
+
+        // Without the automatic synchronization (it asks for the version itself) new versions are looked up apart.
+        const int VersionPeriod = 60 * 60, VersionRetry = 5 * 60;
+        static readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+        static double versionDue = AutoSyncSchedule.AfterStart;
 
         // An operation that changes the network, the domain or the program itself runs: no synchronization now.
         public static bool Held;
@@ -28,7 +33,10 @@ namespace CompInfo.Wpf
         // The last result, for «Синхронизация»; Message is null before the first attempt.
         public static string Message { get; private set; }
         public static Severity Level { get; private set; }
-        public static string NewVersion { get; private set; }
+        // A version of the program newer than this one, or null; the main window offers it (ToolboxWindow.ShowOffer).
+        public static string NewVersion { get { return newVersion == InstalledVersion ? null : newVersion; } }
+        // Installed by «Обновление» already, the program has only to be restarted.
+        public static string InstalledVersion;
         // The user has to do something: conflicts, errors in files, the key.
         public static bool Attention { get; private set; }
         // The last synchronization changed records or their cloud status (false after an attempt that did nothing).
@@ -79,7 +87,9 @@ namespace CompInfo.Wpf
             // a dialog is open: nothing changes under it
             if (ComponentDispatcher.IsThreadModal) return;
             if (notify) { notify = false; if (Ended != null) Ended(); }
-            if (!enabled || Held || !schedule.Due(DateTime.UtcNow) || !gate.Wait(0)) return;
+            if (Held) return;
+            if (!enabled) { LookForVersion(); return; }
+            if (!schedule.Due(DateTime.UtcNow) || !gate.Wait(0)) return;
             bool success = false;
             try
             {
@@ -93,6 +103,32 @@ namespace CompInfo.Wpf
                 schedule.Finished(DateTime.UtcNow, success);
                 gate.Release();
                 notify = true;
+            }
+        }
+
+        // Quiet: a failure is not shown, «Обновление» tells the reason when the user checks there.
+        static async void LookForVersion()
+        {
+            if (clock.Elapsed.TotalSeconds < versionDue || !gate.Wait(0)) return;
+            versionDue = double.MaxValue;
+            DataChanged = false;
+            bool asked = false;
+            try
+            {
+                asked = await Task.Run(() =>
+                {
+                    string root = AppPaths.Root, key = CloudClient.KeyFromFile(root);
+                    if (key == null || key == rejectedKey || !Internet.Available()) return false;
+                    newVersion = new CloudClient(CloudConfig.ReadApiUrl(root), key).NewVersion();
+                    return true;
+                });
+            }
+            catch (Exception) { asked = true; }   // no need to hurry: the cloud refused or is not available
+            finally
+            {
+                versionDue = clock.Elapsed.TotalSeconds + (asked ? VersionPeriod : VersionRetry);
+                gate.Release();
+                if (NewVersion != null) notify = true;
             }
         }
 
@@ -127,7 +163,7 @@ namespace CompInfo.Wpf
 
         static void Show(SyncCounts c)
         {
-            NewVersion = c.NewVersion;
+            newVersion = c.NewVersion;
             DataChanged = c.PushedNew + c.PushedUpdated + c.PushedSame + c.ReceivedNew + c.ReceivedUpdated + c.Deleted + c.Merged + c.Bound > 0 || c.People == "updated";
             string text = DateTime.Now.ToString("HH:mm") + L.T(" — отправлено ") + (c.PushedNew + c.PushedUpdated) +
                 L.T(", получено ") + (c.ReceivedNew + c.ReceivedUpdated) + (c.Deleted > 0 ? L.T(", удалено ") + c.Deleted : "") + ".";
