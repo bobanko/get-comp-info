@@ -5,6 +5,7 @@
 /sync-state/
 /sync-targets.json
 /cloud-key.txt
+/cloud-key.txt.tmp
 /cloud-state.json
 /cloud-sync.lock
 /.update/

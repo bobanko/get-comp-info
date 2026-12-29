@@ -158,24 +158,6 @@ namespace CompInfo
             return me.Text("name") + " <" + me.Text("email") + L.T(">, роль ") + me.Text("role");
         }
 
-        // ---------- personal key ----------
-
-        public static string KeyFromFile(string root)
-        {
-            string path = Path.Combine(root, "cloud-key.txt");
-            if (!File.Exists(path)) return null;
-            foreach (string line in File.ReadAllLines(path))
-                if (line.Trim().Length > 0) return line.Trim();
-            return null;
-        }
-
-        public static void SaveKey(string root, string key)
-        {
-            string path = Path.Combine(root, "cloud-key.txt");
-            Files.AssertNoLink(path);
-            File.WriteAllText(path, key + Environment.NewLine, new UTF8Encoding(false));
-        }
-
         // ---------- network profiles ----------
 
         // Saves the cloud network profiles to network-profiles.json. Returns updated | unchanged | missing.

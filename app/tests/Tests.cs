@@ -63,6 +63,7 @@ namespace CompInfo
             Run("program update install", InstallRelease);
             Run("synchronization with a fake cloud", Synchronization);
             Run("automatic synchronization", AutomaticSynchronization);
+            Run("the key bound to the drive", BoundKey);
             Run("translations cover the interface", delegate { Translations(Path.Combine(fixtures, "..")); });
             Run("settings file", SettingsFile);
             Console.WriteLine(failures == 0 ? "All checks passed." : failures + " check(s) failed.");
@@ -1177,7 +1178,7 @@ namespace CompInfo
                 string data = Path.Combine(root, "data");
                 Directory.CreateDirectory(data);
                 Files.WriteJson(Path.Combine(root, "cloud-config.json"), Json.ParseObject("{\"apiUrl\":\"" + cloud.ApiUrl + "\"}"));
-                CloudClient.SaveKey(root, FakeCloud.Key);
+                KeyFile.Save(root, FakeCloud.Key);
                 cloud.LatestVersion = "2099.1.1.1";   // offered by the main window
                 Files.WriteJson(Path.Combine(data, "A.json"), Rec("A", "IF-042-PC1", "кабинет 12"));
                 Files.WriteJson(Path.Combine(data, "B.json"), Rec("B", "IF-042-PC2", ""));
@@ -1209,6 +1210,52 @@ namespace CompInfo
         {
             public Action Save;
             void ISyncQuestions.Progress(string text) { if (Save != null) { Action a = Save; Save = null; a(); } }
+        }
+
+        static void BoundKey()
+        {
+            string root = TempDir(), path = Path.Combine(root, "cloud-key.txt"), error;
+            Func<string, KeyFile.Place> real = KeyFile.Locate;
+            try
+            {
+                Check(KeyFile.Read(root, out error) == null && error == null, "no file, no key");
+                // this folder on the real drive of this computer
+                KeyFile.Save(root, "secret-key");
+                Check(!File.ReadAllText(path).Contains("secret-key"), "the key is not readable in the file");
+                Check(KeyFile.Read(root, out error) == "secret-key" && error == null, "and is read here");
+
+                KeyFile.Locate = delegate { return new KeyFile.Place("usb", "0401AB"); };
+                Check(KeyFile.Read(root, out error) == null && error != null, "copied from the computer to a flash drive");
+                KeyFile.Save(root, "ключ");
+                Check(KeyFile.Read(root, out error) == "ключ", "a new key replaces it");
+                KeyFile.Locate = delegate { return new KeyFile.Place("usb", "0401ab "); };
+                Check(KeyFile.Read(root, out error) == "ключ", "the case of the serial number does not matter");
+                string bound = File.ReadAllText(path);
+                KeyFile.Locate = delegate { return new KeyFile.Place("usb", "0401AC"); };
+                Check(KeyFile.Read(root, out error) == null && error != null, "copied to another flash drive");
+                KeyFile.Locate = delegate { return new KeyFile.Place("volume", "0401AB"); };
+                Check(KeyFile.Read(root, out error) == null && error != null, "another kind of place");
+                KeyFile.Locate = delegate { throw new IOException("WMI"); };
+                bool thrown = false;
+                try { KeyFile.Read(root, out error); } catch (IOException) { thrown = true; }
+                Check(thrown, "an unreadable serial number is not a foreign key");
+                Check(File.ReadAllText(path) == bound, "reading does not change a bound file");
+                KeyFile.Locate = delegate { return new KeyFile.Place("usb", "0401AB"); };
+                foreach (string damaged in new[] { "comp-info-key-1 usb", "comp-info-key-1 usb !!!", "comp-info-key-1 usb AAAA", bound.Trim().Replace(" usb ", " usb AAAA") })
+                {
+                    File.WriteAllText(path, damaged);
+                    Check(KeyFile.Read(root, out error) == null && error != null, "a damaged file: " + damaged);
+                }
+
+                // the file of an older version
+                File.WriteAllText(path, "\r\n  plain-key \r\n");
+                KeyFile.Locate = delegate { throw new IOException("WMI"); };
+                Check(KeyFile.Read(root, out error) == "plain-key" && File.ReadAllText(path).Contains("plain-key"), "a plain key works when it cannot be bound now");
+                KeyFile.Locate = delegate { return new KeyFile.Place("usb", "0401AB"); };
+                Check(KeyFile.Read(root, out error) == "plain-key" && !File.ReadAllText(path).Contains("plain-key"), "and is bound at the first chance");
+                Check(KeyFile.Read(root, out error) == "plain-key" && Directory.GetFiles(root).Length == 1, "and read again");
+            }
+            finally { KeyFile.Locate = real; Directory.Delete(root, true); }
         }
 
         static void AutomaticSynchronization()

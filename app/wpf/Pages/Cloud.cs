@@ -15,8 +15,9 @@ namespace CompInfo.Wpf
         {
             string root = AppPaths.Root;
             string apiUrl = CloudConfig.ReadApiUrl(root);
-            string fileKey = CloudClient.KeyFromFile(root);
             string error = null;
+            // the serial number of the drive takes a moment
+            string fileKey = await Task.Run(() => KeyFile.Read(root, out error));
             if (fileKey != null)
             {
                 var client = new CloudClient(apiUrl, fileKey);
@@ -25,9 +26,9 @@ namespace CompInfo.Wpf
                 if (me != null) { client.User = me; return client; }
                 error = L.T("Ключ из cloud-key.txt не подошёл: ") + reason;
             }
-            var dialog = new KeyWindow(apiUrl, fileKey != null, error) { Owner = owner, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+            var dialog = new KeyWindow(apiUrl, System.IO.File.Exists(System.IO.Path.Combine(root, KeyFile.Name)), error) { Owner = owner, WindowStartupLocation = WindowStartupLocation.CenterOwner };
             if (dialog.ShowDialog() != true) return null;
-            if (dialog.SaveKey) CloudClient.SaveKey(root, dialog.Client.Key);
+            if (dialog.SaveKey) await Task.Run(() => KeyFile.Save(root, dialog.Client.Key));
             return dialog.Client;
         }
     }
@@ -66,7 +67,8 @@ namespace CompInfo.Wpf
             root.Children.Add(save);
             var warning = new TextBlock
             {
-                Text = Brand.Keep(L.T("Тот, кто получит флешку с сохранённым ключом, сможет синхронизироваться от вашего имени. ") +
+                Text = Brand.Keep(L.T("Сохранённый ключ действует только на этой флешке или компьютере, в скопированной папке его придётся ввести заново. ") +
+                    L.T("Тот, кто получит флешку с сохранённым ключом, сможет синхронизироваться от вашего имени. ") +
                     L.T("Если такая флешка потеряется, сразу отзовите ключ в веб-интерфейсе.")),
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0)
             };

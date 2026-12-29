@@ -117,7 +117,7 @@ namespace CompInfo.Wpf
             {
                 asked = await Task.Run(() =>
                 {
-                    string root = AppPaths.Root, key = CloudClient.KeyFromFile(root);
+                    string root = AppPaths.Root, foreign, key = KeyFile.Read(root, out foreign);
                     if (key == null || key == rejectedKey || !Internet.Available()) return false;
                     newVersion = new CloudClient(CloudConfig.ReadApiUrl(root), key).NewVersion();
                     return true;
@@ -136,7 +136,12 @@ namespace CompInfo.Wpf
         static bool Run()
         {
             string root = AppPaths.Root, error;
-            string key = CloudClient.KeyFromFile(root);
+            string key = KeyFile.Read(root, out error);
+            if (error != null)
+            {
+                Set(Severity.Warning, error, true);
+                return false;
+            }
             if (key == null)
             {
                 Set(Severity.Info, L.T("нужен ключ: нажмите «Синхронизировать» и сохраните его в этой копии программы."), false);

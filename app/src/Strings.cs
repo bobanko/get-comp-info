@@ -143,6 +143,8 @@ namespace CompInfo
             "Enter your personal access key. It is created in the cloud web interface (section «Keys»).",
             "Заменить ключ в cloud-key.txt", "Замінити ключ у cloud-key.txt", "Replace the key in cloud-key.txt",
             "Сохранить ключ в этой копии программы", "Зберегти ключ у цій копії програми", "Save the key in this copy of the program",
+            "Ключ в cloud-key.txt сохранён на другой флешке или компьютере и здесь не действует. Введите свой ключ.", "Ключ у cloud-key.txt збережено на іншій флешці або комп'ютері, і тут він не діє. Введіть свій ключ.", "The key in cloud-key.txt was saved on another flash drive or computer and does not work here. Enter your own key.",
+            "Сохранённый ключ действует только на этой флешке или компьютере, в скопированной папке его придётся ввести заново. ", "Збережений ключ діє лише на цій флешці або комп'ютері, у скопійованій теці його доведеться ввести знову. ", "The saved key works only on this flash drive or computer; in a copied folder it has to be entered again. ",
             "Тот, кто получит флешку с сохранённым ключом, сможет синхронизироваться от вашего имени. ",
             "Той, хто отримає флешку зі збереженим ключем, зможе синхронізуватися від вашого імені. ",
             "Whoever gets a flash drive with a saved key can synchronize on your behalf. ",
