@@ -115,6 +115,13 @@ namespace CompInfo.Wpf
             SaveWindow(new ConflictWindow(title, local, cloud, Recency.CloudNewer(local, null, cloud, null)), stem + "-conflict.png");
             SaveWindow(new ConflictWindow(title, cloud, local, Recency.CloudNewer(cloud, null, local, null)), stem + "-conflict-cloud.png");
             SaveWindow(new KeyWindow("https://example/api/client", false, L.T("Ключ из cloud-key.txt не подошёл: ") + "revoked"), stem + "-key.png");
+            string root = System.IO.Path.GetTempFileName(), reason;
+            System.IO.File.Delete(root);
+            System.IO.Directory.CreateDirectory(root);
+            System.IO.File.WriteAllText(System.IO.Path.Combine(root, KeyFile.Name), "old");
+            KeyFile.Read(root, out reason);
+            System.IO.Directory.Delete(root, true);
+            SaveWindow(new KeyWindow("https://example/api/client", true, reason, "old"), stem + "-key-old.png");
             SaveWindow(new DialogWindow(owner, L.T("Запись удалена в облаке"), "PC — A1.json\n\n" + L.T("Запись удалена в облаке: ") + "admin, 2026-11-04 12:00.",
                 Severity.Warning, new[] { L.T("Восстановить в облаке"), L.T("Удалить локальную запись"), L.T("Отложить") }), stem + "-ask.png");
         }

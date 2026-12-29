@@ -33,7 +33,8 @@ namespace CompInfo
         public volatile string TriggerWordsJson;
         // The answer of /program/latest; null answers 404 (nothing is published).
         public volatile string LatestVersion;
-        public const string Key = "test-key";
+        public const string Key = "test-key", OldKey = "old-key";
+        public volatile bool OldKeyRevoked, NoRevoke;   // NoRevoke: a cloud that does not know /key/revoke yet
 
         public FakeCloud()
         {
@@ -112,7 +113,9 @@ namespace CompInfo
             }
             else
             {
-                if (auth != "Bearer " + Key) { status = 401; answer = Error("Ключ не подошёл."); }
+                bool oldKey = auth == "Bearer " + OldKey && !OldKeyRevoked;
+                if (oldKey && request[1] == "/api/client/key/revoke" && !NoRevoke) { OldKeyRevoked = true; status = 200; answer = new JsonObject(); }
+                else if (auth != "Bearer " + Key && !oldKey) { status = 401; answer = Error("Ключ не подошёл."); }
                 else answer = Route(request[0], request[1], Encoding.UTF8.GetString(body), out status);
                 bytes = Encoding.UTF8.GetBytes(answer == null ? "" : Json.Compact(answer));
             }

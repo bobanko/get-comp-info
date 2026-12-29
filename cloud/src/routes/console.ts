@@ -1,7 +1,8 @@
 import { Hono, type Context } from 'hono';
+import { audit } from '../audit';
 import { consoleAuth } from '../auth';
 import { listChanges, normalizeData, putDevice, validateDeviceId, type WriteResult } from '../devices';
-import { fail, readJsonObject } from '../http';
+import { fail, nowIso, readJsonObject } from '../http';
 import { listPeople } from '../people';
 import { clientVersion, getReleaseFor, getReleasePackage } from '../releases';
 import { getSetting, NETWORK_KEY, type NetworkSettings } from '../settings';
@@ -17,6 +18,14 @@ consoleApi.use('*', consoleAuth);
 consoleApi.get('/me', (c) => {
   const user = c.get('user');
   return c.json({ email: user.email, name: user.name, role: user.role, keyLabel: c.get('apiKey')?.label });
+});
+
+// Revokes the key of the request itself: comp-info.exe calls it with the old key once a new one is entered.
+consoleApi.post('/key/revoke', async (c) => {
+  const key = c.get('apiKey')!;
+  await c.env.DB.prepare('UPDATE api_keys SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL').bind(nowIso(), key.id).run();
+  await audit(c, 'key.revoke', key.id, { label: key.label, owner: c.get('user').email });
+  return c.json({ revoked: true });
 });
 
 consoleApi.get('/devices', async (c) => {

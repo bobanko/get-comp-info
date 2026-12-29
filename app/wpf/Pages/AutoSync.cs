@@ -39,6 +39,8 @@ namespace CompInfo.Wpf
         public static string InstalledVersion;
         // The user has to do something: conflicts, errors in files, the key.
         public static bool Attention { get; private set; }
+        // cloud-key.txt holds an unprotected key of an older version and there is internet to replace it: the main window asks.
+        public static bool KeyOutdated { get; private set; }
         // The last synchronization changed records or their cloud status (false after an attempt that did nothing).
         public static bool DataChanged { get; private set; }
 
@@ -68,6 +70,15 @@ namespace CompInfo.Wpf
 
         // «Домен», «Настройка сети», «База устройств» are opened: old data are updated.
         public static void DataNeeded() { schedule.DataNeeded(DateTime.UtcNow); }
+
+        // A new key was entered: no reason to wait for the next time.
+        public static void KeyChanged()
+        {
+            KeyOutdated = false;
+            rejectedKey = null;
+            versionDue = 0;
+            schedule.Request(DateTime.UtcNow, 1);
+        }
 
         public static Task Enter() { return gate.WaitAsync(); }
         public static void Leave() { gate.Release(); }
@@ -118,6 +129,7 @@ namespace CompInfo.Wpf
                 asked = await Task.Run(() =>
                 {
                     string root = AppPaths.Root, foreign, key = KeyFile.Read(root, out foreign);
+                    KeyOutdated = KeyFile.OldKey(root) != null && Internet.Available();
                     if (key == null || key == rejectedKey || !Internet.Available()) return false;
                     newVersion = new CloudClient(CloudConfig.ReadApiUrl(root), key).NewVersion();
                     return true;
@@ -128,7 +140,7 @@ namespace CompInfo.Wpf
             {
                 versionDue = clock.Elapsed.TotalSeconds + (asked ? VersionPeriod : VersionRetry);
                 gate.Release();
-                if (NewVersion != null) notify = true;
+                if (NewVersion != null || KeyOutdated) notify = true;
             }
         }
 
@@ -139,6 +151,7 @@ namespace CompInfo.Wpf
             string key = KeyFile.Read(root, out error);
             if (error != null)
             {
+                KeyOutdated = KeyFile.OldKey(root) != null && Internet.Available();
                 Set(Severity.Warning, error, true);
                 return false;
             }

@@ -34,6 +34,21 @@ describe('console authentication', () => {
   });
 });
 
+describe('console key', () => {
+  it('revokes only the key of the request', async () => {
+    const email = await addUser('harvester');
+    const old = await addKey(email, 'Старый');
+    const fresh = await addKey(email, 'Новый');
+    expect((await consoleRequest(old, 'POST', '/key/revoke')).body).toEqual({ revoked: true });
+    expect((await consoleRequest(old, 'GET', '/me')).body.error.code).toBe('invalid_key');
+    expect((await consoleRequest(old, 'POST', '/key/revoke')).status).toBe(401);
+    expect((await consoleRequest(fresh, 'GET', '/me')).status).toBe(200);
+    const keys = (await webRequest(email, 'GET', '/keys')).body.keys as { label: string; revokedAt: string | null }[];
+    expect(keys.find((k) => k.label === 'Старый')?.revokedAt).toBeTruthy();
+    expect(keys.find((k) => k.label === 'Новый')?.revokedAt).toBeNull();
+  });
+});
+
 describe('console upload', () => {
   it('creates a record, strips deprecated fields and writes history', async () => {
     const { key, email } = await harvesterKey();

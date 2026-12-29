@@ -153,6 +153,13 @@ namespace CompInfo
             throw new IOException(r.ErrorMessage);
         }
 
+        // Revokes this key in the cloud, and with it every copy of it. false: not done (the cloud is older or refused).
+        public bool RevokeKey()
+        {
+            int status = Request("POST", ApiUrl + "/key/revoke", new JsonObject()).Status;
+            return status == 200 || status == 401;   // 401: revoked already
+        }
+
         public static string UserText(JsonObject me)
         {
             return me.Text("name") + " <" + me.Text("email") + L.T(">, роль ") + me.Text("role");

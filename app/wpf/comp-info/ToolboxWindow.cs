@@ -46,6 +46,7 @@ namespace CompInfo.Wpf
         Section current;
         TextBlock syncBadge;
         readonly InfoBar offer = new InfoBar { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 0, 12) };
+        static bool keyAsked;      // the new key instead of an unprotected one is asked once, then on every synchronization by hand
         static string postponed;   // «Позже»: this version is not offered again until the program is restarted
 
         public ToolboxWindow(string startPage)
@@ -139,6 +140,14 @@ namespace CompInfo.Wpf
             ShowOffer();
             foreach (Section s in sections)
                 if (s.Opened is SyncAware page) page.Synced();
+            if (AutoSync.KeyOutdated && !keyAsked && !AutoSync.Held) AskNewKey();
+        }
+
+        async void AskNewKey()
+        {
+            keyAsked = true;
+            try { await CloudConnect.Connect(this); }
+            catch (Exception e) { Dialog.Show(this, e.Message, Severity.Error, L.T("Ключ доступа к облаку")); }
         }
 
         // A bar over the section: a new version of the program (found by the synchronization or by AutoSync alone).

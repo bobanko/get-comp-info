@@ -14,7 +14,8 @@ namespace CompInfo
     {
         public const string Name = "cloud-key.txt";
         // One line: "comp-info-key-1 <kind> <base64 of salt, IV, encrypted key and HMAC>". A line without this mark is the
-        // key itself, as older versions saved it or the user put it there: it is bound at the first reading.
+        // key itself, as older versions saved it. Nobody can tell the owner's file from a copied one, so such a key is not
+        // used and not bound: the program asks for a new key and revokes the old one (CloudConnect).
         const string Mark = "comp-info-key-1";
         const int SaltSize = 16, IvSize = 16, MacSize = 32, Iterations = 20000;
 
@@ -29,21 +30,33 @@ namespace CompInfo
         // Tests put their own.
         public static Func<string, Place> Locate = Find;
 
-        // The key, or null: no file, or (error is set) the file is not for this place. An unreadable serial number is an
+        // The unprotected key of an older version, or null.
+        public static string OldKey(string root)
+        {
+            string line = Line(root);
+            return line == null || line == Mark || line.StartsWith(Mark + " ", StringComparison.Ordinal) ? null : line;
+        }
+
+        static string Line(string root)
+        {
+            string path = Path.Combine(root, Name);
+            if (!File.Exists(path)) return null;
+            foreach (string text in File.ReadAllLines(path))
+                if (text.Trim().Length > 0) return text.Trim();
+            return null;
+        }
+
+        // The key, or null: no file, or (error is set) the key is of an older version or the file is not for this place. An unreadable serial number is an
         // exception, so that nobody replaces a good key because of it.
         public static string Read(string root, out string error)
         {
             error = null;
-            string path = Path.Combine(root, Name), line = null;
-            if (!File.Exists(path)) return null;
-            foreach (string text in File.ReadAllLines(path))
-                if (text.Trim().Length > 0) { line = text.Trim(); break; }
+            string line = Line(root);
             if (line == null) return null;
-            if (!line.StartsWith(Mark + " ", StringComparison.Ordinal))
+            if (OldKey(root) != null)
             {
-                try { Save(root, line); }
-                catch (Exception) { }   // a read-only drive or no serial number now: the key works, it is bound another time
-                return line;
+                error = L.T("Ключ в cloud-key.txt сохранён прежней версией без защиты от копирования. Создайте на портале новый ключ и введите его: старый будет отозван и перестанет работать во всех копиях.");
+                return null;
             }
             string key = Unprotect(line, Locate(root));
             if (key == null) error = L.T("Ключ в cloud-key.txt сохранён на другой флешке или компьютере и здесь не действует. Введите свой ключ.");

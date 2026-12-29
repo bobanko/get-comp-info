@@ -1249,11 +1249,20 @@ namespace CompInfo
 
                 // the file of an older version
                 File.WriteAllText(path, "\r\n  plain-key \r\n");
-                KeyFile.Locate = delegate { throw new IOException("WMI"); };
-                Check(KeyFile.Read(root, out error) == "plain-key" && File.ReadAllText(path).Contains("plain-key"), "a plain key works when it cannot be bound now");
-                KeyFile.Locate = delegate { return new KeyFile.Place("usb", "0401AB"); };
-                Check(KeyFile.Read(root, out error) == "plain-key" && !File.ReadAllText(path).Contains("plain-key"), "and is bound at the first chance");
-                Check(KeyFile.Read(root, out error) == "plain-key" && Directory.GetFiles(root).Length == 1, "and read again");
+                Check(KeyFile.Read(root, out error) == null && error != null && KeyFile.OldKey(root) == "plain-key", "an unprotected key is not used");
+                Check(File.ReadAllText(path).Contains("plain-key"), "and is kept until a new one is entered");
+                KeyFile.Save(root, "new-key");
+                Check(KeyFile.Read(root, out error) == "new-key" && KeyFile.OldKey(root) == null && Directory.GetFiles(root).Length == 1, "the new key replaces it");
+                using (FakeCloud cloud = new FakeCloud())
+                {
+                    CloudClient old = new CloudClient(cloud.ApiUrl, FakeCloud.OldKey);
+                    cloud.NoRevoke = true;
+                    Check(!old.RevokeKey() && old.Me(out error) != null, "an older cloud cannot revoke");
+                    cloud.NoRevoke = false;
+                    Check(old.RevokeKey() && old.Me(out error) == null, "the old key is revoked");
+                    Check(old.RevokeKey(), "revoked already");
+                }
+                Check(CloudConfig.KeysUrl("https://a.example/api/client") == "https://a.example/#/keys", "the page of the keys");
             }
             finally { KeyFile.Locate = real; Directory.Delete(root, true); }
         }

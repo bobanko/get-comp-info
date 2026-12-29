@@ -267,6 +267,9 @@ namespace CompInfo
         public const string FileName = "cloud-config.json";
         public const string DefaultApiUrl = "https://comp-info.chagear.top/api/client";
 
+        // The page of the web interface where the personal keys are created.
+        public static string KeysUrl(string apiUrl) { return new Uri(apiUrl).GetLeftPart(UriPartial.Authority) + "/#/keys"; }
+
         public static string ReadApiUrl(string root)
         {
             string path = System.IO.Path.Combine(root, FileName);
