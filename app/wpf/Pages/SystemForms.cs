@@ -49,6 +49,8 @@ namespace CompInfo.Wpf
             labels[field] = l;
         }
 
+        public void Rename(UIElement field, string label) { labels[field].Text = label; }
+
         public void Show(UIElement field, bool visible)
         {
             UIElement box;

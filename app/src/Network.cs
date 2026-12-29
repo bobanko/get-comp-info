@@ -186,6 +186,8 @@ namespace CompInfo
     {
         // Address -> name of the computer whose record holds it.
         public readonly Dictionary<string, string> Used = new Dictionary<string, string>(StringComparer.Ordinal);
+        // Names of the other computers of the database.
+        public readonly List<string> Names = new List<string>();
 
         // ownPath: the record of this computer, its address is not taken by someone else.
         public static AddressBook Read(string dataPath, string ownPath)
@@ -200,6 +202,7 @@ namespace CompInfo
                 catch (Exception) { continue; }
                 string name = record.Text("hostname");
                 if (string.IsNullOrEmpty(name)) name = Path.GetFileNameWithoutExtension(file);
+                book.Names.Add(name);
                 book.Add(record.Text("ip"), name);
             }
             return book;

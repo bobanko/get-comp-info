@@ -271,6 +271,7 @@ namespace CompInfo
             File.WriteAllText(Path.Combine(data, "broken.json"), "{", Encoding.UTF8);
             AddressBook book = AddressBook.Read(data, Path.Combine(data, "OWN.json"));
             Check(book.Owner("10.112.171.130") == "FR-042-A" && book.Owner("10.112.171.132") == null, "own record does not take its address");
+            Check(book.Names.Contains("FR-042-A") && !book.Names.Contains("IF-042-OWN"), "names of the other computers");
             Check(book.FirstFree(p, l, 112, -1, null) == 132, "first free address: " + book.FirstFree(p, l, 112, -1, null));
             Check(book.FirstFree(p, l, 112, 132, null) == 133, "next free address");
             Check(book.FirstFree(p, l, 112, 133, null) == 132, "next free address goes round the range");
@@ -541,10 +542,20 @@ namespace CompInfo
             Check(ComputerNaming.Suggested("DESKTOP-ABC", "FR", p, null, null) == "FR-042-PC", "suggested: fallback");
             Check(ComputerNaming.Suggested("XX-042-VERYLONGNAMEHERE", "IF", p, null, null) == "IF-042-VERYLONG", "suggested: cut to 15");
             Check(ComputerNaming.Suggested("DESKTOP", "IF", p, "---", null) == "IF-042-PC", "suggested: only hyphens");
-            Check(ComputerNaming.Suggested("IF-042-PETRENKO", "ENH", p, null, null) == "ENH-042-PETRENK", "suggested: remote access, one letter less");
-            Check(ComputerNaming.Issue("ENH-042-IVANOV", "ENH", p) == null && ComputerNaming.Issue("ENH-042-PETRENKO", "ENH", p) != null && ComputerNaming.MatchesPolicy("ENH-042-IVANOV"), "remote access name");
-            Check(p.PrefixOf("ENH-042-A") == "ENH" && p.PrefixOf("fr-042-A") == "FR" && p.PrefixOf("IF-042-A") == "IF" && p.PrefixOf("DESKTOP-A") == "IF", "network type of a name");
-            Check(p.ForDomain("FR") && p.ForDomain("ENH") && !p.ForDomain("IF"), "names for the domain");
+            // the names BarrierHostsCheckingTool 2.1.0 accepts: a number of three digits and three letters
+            Check(ComputerNaming.Issue("EIF-042-006-PET", "EIF", p) == null && ComputerNaming.MatchesPolicy("EIF-042-006-PET"), "remote access name");
+            foreach (string n in new[] { "EIF-042-PETRENK", "EIF-042-06-LAD", "EIF-042-006-PE", "EIF-042-006-PETR", "EIF-042-006-P4T", "EIF-042-006-", "EIF-042-PET-006", "ENH-042-006-PET" })
+                Check(ComputerNaming.Issue(n, "EIF", p) != null, "invalid remote access name " + n);
+            foreach (string[] e in new[] { new[] { "6", "Петренко", "006-PET" }, new[] { "012", "shevchenko", "012-SHE" }, new[] { "1", "c004-iva", "001-IVA" },
+                new[] { "2", "Коваленко Іван", "002-KOV" }, new[] { "3", "Юк", "003-YUK" }, new[] { "", "Ї", "000-YI" }, new[] { "4", "", "004-" } })
+                Check(ComputerNaming.RemoteEnding(e[0], e[1]) == e[2], "remote access ending: " + ComputerNaming.RemoteEnding(e[0], e[1]));
+            foreach (string[] e in new[] { new[] { "Fr-042-c004-pet", "PET" }, new[] { "IF-042-PETRENKO", "PETRENKO" }, new[] { "EIF-042-006-PET", "PET" },
+                new[] { "ENH-042-PETRENK", "PETRENK" }, new[] { "FR-042-PC", "" }, new[] { "IF-042-171-130", "" }, new[] { "DESKTOP-ABC", "" } })
+                Check(ComputerNaming.SurnameOf(e[0]) == e[1], "surname of " + e[0] + ": " + ComputerNaming.SurnameOf(e[0]));
+            Check(ComputerNaming.RemoteNumber("eif-042-006-pet", p) == 6 && ComputerNaming.RemoteNumber("ENH-042-PETRENK", p) == 0 && ComputerNaming.RemoteNumber(null, p) == 0, "number of a remote access name");
+            Check(ComputerNaming.FreeRemoteNumber(new[] { "EIF-042-001-SHE", "EIF-042-003-KOV", "FR-042-002" }, p) == 2 && ComputerNaming.FreeRemoteNumber(new string[0], p) == 1, "free number");
+            Check(p.PrefixOf("EIF-042-001-SHE") == "EIF" && p.PrefixOf("ENH-042-A") == "EIF" && p.PrefixOf("fr-042-A") == "FR" && p.PrefixOf("IF-042-A") == "IF" && p.PrefixOf("DESKTOP-A") == "IF", "network type of a name");
+            Check(p.ForDomain("FR") && p.ForDomain("EIF") && !p.ForDomain("IF"), "names for the domain");
             string script = LanSetup.DnsScript(7, p.RemoteDns);
             Check(script.Contains("$index = 7; $dns = @('1.1.1.1', '8.8.8.8')") && !script.Contains("netsh") && !script.Contains("Gateway"), "remote access sets DNS alone");
             LanSetup.State wifi = new LanSetup.State { Dhcp = true, DnsManual = true, Dns = new List<string> { "1.1.1.1", "8.8.8.8" } };

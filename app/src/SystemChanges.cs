@@ -215,10 +215,13 @@ namespace CompInfo
         public string WorkgroupName = "WORKGROUP";
         public string InternetPrefix = "IF";
         public string DomainPrefix = "FR";
-        // ENH = E Nova Huta. Remote access to СЕД/MIA: a computer of the domain that reaches the local network by VPN over the internet. It joins
+        // EIF = External, Ivano-Frankivsk. Remote access to СЕД/MIA: a computer of the domain that reaches the local network by VPN over the internet. It joins
         // in the local network, with an address of an office; before it goes to its user the static addresses are dropped
         // and WiFi gets public DNS servers, so that the provider cannot filter the names (the network manual).
-        public string RemotePrefix = "ENH";
+        // Its names have to pass the host name check for the VPN: EIF-042-001-ABC, a number in the unit and three letters of
+        // the surname. The check refuses a whole surname and the prefix ENH of the network manual.
+        public string RemotePrefix = "EIF";
+        public string OldRemotePrefix = "ENH";   // names given before: still remote access, a new name gets the prefix above
         public string[] RemoteDns = { "1.1.1.1", "8.8.8.8" };
 
         // Names a member of the domain may have.
@@ -229,6 +232,7 @@ namespace CompInfo
         {
             foreach (string prefix in new[] { DomainPrefix, RemotePrefix })
                 if ((name ?? "").StartsWith(prefix + "-", StringComparison.OrdinalIgnoreCase)) return prefix;
+            if ((name ?? "").StartsWith(OldRemotePrefix + "-", StringComparison.OrdinalIgnoreCase)) return RemotePrefix;
             return InternetPrefix;
         }
 
@@ -307,9 +311,52 @@ namespace CompInfo
             if (prefix != p.InternetPrefix && prefix != p.DomainPrefix && prefix != p.RemotePrefix) return L.T("Неизвестный тип сети.");
             if (name.Length > 15) return L.T("Полное имя должно содержать не больше 15 символов.");
             string start = Regex.Escape(prefix + "-" + p.UnitCode + "-");
+            if (prefix == p.RemotePrefix)
+                return Regex.IsMatch(name, "^" + start + "[0-9]{3}-[A-Z]{3}$") ? null
+                    : L.T("Нужно имя ") + prefix + "-" + p.UnitCode + L.T("-001-ABC: порядковый номер из трёх цифр и три буквы фамилии.");
             if (!Regex.IsMatch(name, "^" + start + "[A-Z0-9](?:[A-Z0-9-]*[A-Z0-9])?$"))
                 return L.T("Нужно имя ") + prefix + "-" + p.UnitCode + L.T("-...: латиница, цифры и дефис; окончание без дефиса по краям.");
             return null;
+        }
+
+        // The surname in a designation: its first word of three letters or more ("C004-PET" -> "PET"), otherwise all its letters.
+        public static string Surname(string designation)
+        {
+            string text = Designation(designation);
+            Match m = Regex.Match(text, "[A-Z]{3,}");
+            return m.Success ? m.Value : Regex.Replace(text, "[^A-Z]", "");
+        }
+
+        // The surname in the name of a computer of the unit; empty when there is none: an address or «PC» in its place is no help.
+        public static string SurnameOf(string computerName)
+        {
+            Match m = Regex.Match(computerName ?? "", "^[A-Z]{2,3}-\\d{3}-(.+)$", RegexOptions.IgnoreCase);
+            string surname = m.Success ? Surname(m.Groups[1].Value) : "";
+            return surname.Length < 3 ? "" : surname;
+        }
+
+        // The ending of a name for the remote access: "6", "Петренко" -> "006-PET".
+        public static string RemoteEnding(string number, string surname)
+        {
+            string letters = Surname(surname);
+            return (number ?? "").Trim().PadLeft(3, '0') + "-" + letters.Substring(0, Math.Min(3, letters.Length));
+        }
+
+        // The number in a name for the remote access, or 0.
+        public static int RemoteNumber(string name, ComputerPolicy p)
+        {
+            Match m = Regex.Match(name ?? "", "^" + Regex.Escape(p.RemotePrefix + "-" + p.UnitCode + "-") + "([0-9]{3})-[A-Z]{3}$", RegexOptions.IgnoreCase);
+            return m.Success ? int.Parse(m.Groups[1].Value) : 0;
+        }
+
+        // The first number none of these computers has.
+        public static int FreeRemoteNumber(IEnumerable<string> names, ComputerPolicy p)
+        {
+            HashSet<int> taken = new HashSet<int>();
+            foreach (string name in names) taken.Add(RemoteNumber(name, p));
+            int n = 1;
+            while (taken.Contains(n)) n++;
+            return n;
         }
 
         // Generic inventory policy used by the security review: AA-XXX-... or AAA-XXX-....

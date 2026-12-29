@@ -41,6 +41,7 @@ namespace CompInfo.Wpf
         string accountDomain;   // the domain whose remembered account the account button shows
         readonly CheckBox renameOnLeave = new CheckBox { IsChecked = true };
         readonly TextBox designation = new TextBox { Width = 170, MaxLength = 64 };
+        readonly TextBox number = new TextBox { Width = 70, MaxLength = 3 };   // in the name for the remote access
         readonly TextBlock preview = new TextBlock { TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold };
         // Joining: the address in the domain network.
         // adapter and building narrow with the window (FormGrid.Add with a width); the address and the database rows wrap
@@ -62,7 +63,7 @@ namespace CompInfo.Wpf
         readonly StatusLine status = new StatusLine { Margin = new Thickness(0, 10, 0, 0) };
         ComputerState current;
         string operation;   // Rename, Join, Leave
-        bool running, syncing, filling, designationEdited;
+        bool running, syncing, filling, designationEdited, numberEdited;
         NetworkProfiles profiles = new NetworkProfiles();
         AddressBook book = new AddressBook();
         List<Adapter> wired = new List<Adapter>();
@@ -119,6 +120,8 @@ namespace CompInfo.Wpf
             renameOnLeave.Click += delegate { if (!filling) UpdateRows(); };
             designation.TextChanged += delegate { if (!filling) designationEdited = true; UpdatePreview(); };
             System.Windows.Automation.AutomationProperties.SetName(designation, L.T("Обозначение"));
+            number.TextChanged += delegate { if (!filling) numberEdited = true; UpdatePreview(); };
+            number.ToolTip = L.T("Порядковый номер компьютера в части. Предлагается первый свободный по локальной копии базы.");
 
             lanAdapter.SelectionChanged += delegate { if (!filling) AdapterChanged(); };
             office.SelectionChanged += delegate { if (!filling) OfficeChanged(); };
@@ -152,6 +155,7 @@ namespace CompInfo.Wpf
             form.Add(L.T("Домен"), domainRow);
             form.Add(L.T("Назначение сети"), networkRow);
             form.Add(L.T("Имя"), renameOnLeave);
+            form.Add(L.T("Порядковый номер"), number);
             form.Add(L.T("Обозначение"), designation);
             form.Add(L.T("Полное имя"), preview);
             form.Add(L.T("База"), syncRow);
@@ -305,7 +309,7 @@ namespace CompInfo.Wpf
         async Task BuildEditor(ComputerState s)
         {
             operation = domainMode ? (s.PartOfDomain ? "Leave" : "Join") : "Rename";
-            designationEdited = false;
+            designationEdited = numberEdited = false;
             filling = true;
             localAccount.ClearPassword();
             // the domain chosen last time: a technician usually prepares several computers of one network in a row
@@ -341,9 +345,21 @@ namespace CompInfo.Wpf
 
         void SuggestDesignation(string ip)
         {
-            string suggested = ComputerNaming.Suggested(current.Name, Prefix, policy, null, ip);
+            string suggested = Remote ? ComputerNaming.SurnameOf(current.Name)
+                : ComputerNaming.Suggested(current.Name, Prefix, policy, null, ip).Substring((Prefix + "-" + policy.UnitCode + "-").Length);
             filling = true;
-            designation.Text = suggested.Substring((Prefix + "-" + policy.UnitCode + "-").Length);
+            designation.Text = suggested;
+            filling = false;
+            SuggestNumber();
+        }
+
+        // The number the computer already has, otherwise the first free one of the database.
+        void SuggestNumber()
+        {
+            if (numberEdited || current == null) return;
+            int n = ComputerNaming.RemoteNumber(current.Name, policy);
+            filling = true;
+            number.Text = (n > 0 ? n : ComputerNaming.FreeRemoteNumber(book.Names, policy)).ToString("000");
             filling = false;
         }
 
@@ -360,6 +376,8 @@ namespace CompInfo.Wpf
             string[] dns = policy.RemoteDns;
             wifiToSet = new List<Adapter>();
             string names = await LoadStaticAdapters();
+            string dataPath = AppPaths.Data;
+            try { book = await Task.Run(() => AddressBook.ForThisComputer(dataPath, null)); } catch (Exception) { }   // for the number in the name
             var wifi = new List<Adapter>();
             string error = null;
             try
@@ -442,6 +460,9 @@ namespace CompInfo.Wpf
             form.Show(networkRow, operation == "Rename" || (join && !Closed));
             internet.Visibility = operation == "Rename" && current != null && !current.PartOfDomain ? Visibility.Visible : Visibility.Collapsed;
             form.Show(renameOnLeave, leave);
+            form.Show(number, Remote);
+            form.Rename(designation, Remote ? L.T("Фамилия") : L.T("Обозначение"));
+            System.Windows.Automation.AutomationProperties.SetName(designation, Remote ? L.T("Фамилия") : L.T("Обозначение"));
             form.Show(designation, named);
             form.Show(preview, named);
             bool byOffice = join && !Closed;
@@ -696,7 +717,7 @@ namespace CompInfo.Wpf
                 syncing = false;
                 syncNow.IsEnabled = true;
             }
-            if (operation == "Join" && !running) await LoadJoinData();
+            if (operation == "Join" && !running) { await LoadJoinData(); SuggestNumber(); }
             UpdatePreview();
         }
 
@@ -707,7 +728,7 @@ namespace CompInfo.Wpf
             if (!IsVisible || operation != "Join" || running || syncing) return;
             ShowSyncInfo();
             if (profiles == null) return;
-            if (profiles.Missing) { await LoadJoinData(); UpdatePreview(); return; }
+            if (profiles.Missing) { await LoadJoinData(); SuggestNumber(); UpdatePreview(); return; }
             string dataPath = AppPaths.Data;
             NetworkProfiles known = profiles;
             AddressBook fresh;
@@ -717,6 +738,7 @@ namespace CompInfo.Wpf
             string planned = PlannedAddress();
             bool wasFree = planned != null && book.Owner(planned) == null;
             book = fresh;
+            SuggestNumber();
             if (wasFree && book.Owner(planned) != null) PickFree(-1); else AddressChanged();
         }
 
@@ -724,7 +746,7 @@ namespace CompInfo.Wpf
 
         string Prefix { get { return operation == "Leave" ? policy.InternetPrefix : Remote ? policy.RemotePrefix : domainNet.IsChecked == true || operation != "Rename" ? policy.DomainPrefix : policy.InternetPrefix; } }
 
-        string FullName { get { return Prefix + "-" + policy.UnitCode + "-" + ComputerNaming.Designation(designation.Text); } }
+        string FullName { get { return Prefix + "-" + policy.UnitCode + "-" + (Remote ? ComputerNaming.RemoteEnding(number.Text, designation.Text) : ComputerNaming.Designation(designation.Text)); } }
 
         bool Renames { get { return operation != "Leave" || renameOnLeave.IsChecked == true; } }
 
@@ -739,8 +761,11 @@ namespace CompInfo.Wpf
             {
                 string name = FullName;
                 issue = ComputerNaming.Issue(name, Prefix, policy);
-                preview.Text = name + (issue != null ? "   — " + issue : RenamesFirst ? L.T("   — сначала переименование и перезагрузка, затем ввод в домен") : "");
-                preview.SetResourceReference(TextBlock.ForegroundProperty, issue != null ? "Bad" : "Accent");
+                int n = Remote ? ComputerNaming.RemoteNumber(name, policy) : 0;
+                string sameNumber = n > 0 ? book.Names.Find(x => ComputerNaming.RemoteNumber(x, policy) == n) : null;
+                preview.Text = name + (issue != null ? "   — " + issue : RenamesFirst ? L.T("   — сначала переименование и перезагрузка, затем ввод в домен") : "") +
+                    (sameNumber != null ? L.T("\r\nВ базе этот номер уже у ") + sameNumber : "");
+                preview.SetResourceReference(TextBlock.ForegroundProperty, issue != null ? "Bad" : sameNumber != null ? "Warn" : "Accent");
             }
             bool hostOk = Host >= hostMin && Host <= hostMax;
             bool networkReady = operation != "Join" || Closed || profiles.Missing || Office == null ||(SelectedAdapter != null && Segment.HasValue && hostOk);
@@ -767,6 +792,7 @@ namespace CompInfo.Wpf
             o["operation"] = operation;
             o["domain"] = JoinDomain;
             o["designation"] = designation.Text;
+            o["number"] = number.Text;
             o["network"] = Prefix;
             o["renameOnLeave"] = renameOnLeave.IsChecked == true;
             o["dhcpOnLeave"] = dhcpOnLeave.IsChecked == true;
@@ -788,7 +814,7 @@ namespace CompInfo.Wpf
         {
             JsonObject form = FormData(), plan = new JsonObject();
             plan["name"] = FullName;
-            foreach (string field in new[] { "domain", "network", "designation", "adapter", "office", "segment", "host" }) plan[field] = form[field];
+            foreach (string field in new[] { "domain", "network", "designation", "number", "adapter", "office", "segment", "host" }) plan[field] = form[field];
             return plan;
         }
 
@@ -810,6 +836,7 @@ namespace CompInfo.Wpf
             if (o["renameOnLeave"] is bool) renameOnLeave.IsChecked = (bool)o["renameOnLeave"];
             if (o["dhcpOnLeave"] is bool) dhcpOnLeave.IsChecked = (bool)o["dhcpOnLeave"];
             designation.Text = o.Text("designation") ?? "";
+            if (o.Text("number") != null) { number.Text = o.Text("number"); numberEdited = true; }
             // the form remembered for after the restart has no accounts
             if (o.Text("localUser") != null) localAccount.Set(o.Text("localUser"), o.Text("localPassword"));
             if (o.Text("domainUser") != null) domainAccount.Set(o.Text("domainUser"), o.Text("domainPassword"));
