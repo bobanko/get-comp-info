@@ -129,6 +129,7 @@ namespace CompInfo
                 sb.Append("; colorblind: on, off (a click on the coloured title switches it).\r\n");
                 sb.Append("; securityLayout: bottom, right (where the file table of the security check is).\r\n");
                 sb.Append("; domainUser: the name of the domain account of the «Домен» section (passwords are never kept).\r\n");
+                sb.Append("; autoSync: on, off (the synchronization with the cloud starts by itself).\r\n");
                 sb.Append("[settings]\r\n");
                 List<string> names = new List<string>(values.Keys);
                 names.Sort(StringComparer.OrdinalIgnoreCase);

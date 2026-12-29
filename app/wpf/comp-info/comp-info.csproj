@@ -49,6 +49,7 @@
     <Compile Include="..\..\src\Export.cs" Link="Core\Export.cs" />
     <Compile Include="..\..\src\Collector.cs" Link="Core\Collector.cs" />
     <Compile Include="..\..\src\Cloud.cs" Link="Core\Cloud.cs" />
+    <Compile Include="..\..\src\AutoSync.cs" Link="Core\AutoSync.cs" />
     <Compile Include="..\..\src\Shell.cs" Link="Core\Shell.cs" />
     <Compile Include="..\..\src\SystemChanges.cs" Link="Core\SystemChanges.cs" />
     <!-- only for the place tags of the found documents (SecurityAudit.LocationTags, FileChips); the check itself is SUSpector -->

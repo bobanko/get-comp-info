@@ -352,7 +352,7 @@ namespace CompInfo
         readonly string root, dataPath;
         readonly CloudClient client;
         readonly ISyncQuestions ui;
-        readonly CloudState state;
+        CloudState state;
         readonly Dictionary<string, Item> local = new Dictionary<string, Item>(StringComparer.Ordinal);
         readonly Dictionary<string, List<string>> skipped = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         public readonly SyncCounts Counts = new SyncCounts();
@@ -368,7 +368,25 @@ namespace CompInfo
 
         public static StringComparer NameOrder { get { return StringComparer.Create(CultureInfo.CurrentCulture, true); } }
 
+        // One synchronization of a copy at a time, also from another window of the program (the one with administrator
+        // rights): the lock file is held while it runs and disappears by itself, even when the program is killed.
         public SyncCounts Run()
+        {
+            FileStream held;
+            try { held = new FileStream(Path.Combine(root, "cloud-sync.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose); }
+            catch (IOException e)
+            {
+                if ((e.HResult & 0xFFFF) != 32) throw;   // ERROR_SHARING_VIOLATION
+                throw new IOException(L.T("Эту копию базы уже синхронизирует другое окно программы."), e);
+            }
+            using (held)
+            {
+                state = CloudState.Read(root, client.ApiUrl);
+                return Synchronize();
+            }
+        }
+
+        SyncCounts Synchronize()
         {
             ReadLocal();
             ui.Progress(L.T("Отправка изменений…"));
@@ -464,6 +482,42 @@ namespace CompInfo
             }
         }
 
+        // The program saved the record after this synchronization had read it (or created its file): the newer file stays
+        // and goes to the cloud next time. Under Files.RecordLock.
+        bool ChangedMeanwhile(string id, string path)
+        {
+            Item known;
+            if (!local.TryGetValue(id, out known)) return File.Exists(path);
+            if (!File.Exists(known.Path)) return false;
+            try { return Json.Hash(Files.ReadRecord(known.Path)) != known.Hash; }
+            catch (Exception) { return true; }
+        }
+
+        // A version of the cloud goes to the file; false: the file was changed meanwhile and nothing is done, so the next
+        // synchronization finds the change on the old revision (a conflict, not a silent overwrite of the cloud version).
+        bool TakeCloud(string id, string path, JsonObject record, int revision)
+        {
+            lock (Files.RecordLock)
+            {
+                if (ChangedMeanwhile(id, path)) return false;
+                SetLocal(id, path, record, revision);
+                return true;
+            }
+        }
+
+        // The cloud accepted the local version. A file changed meanwhile keeps its values: they are based on that version.
+        void Accepted(Item item, JsonObject record, int revision)
+        {
+            lock (Files.RecordLock)
+            {
+                if (!ChangedMeanwhile(item.Id, item.Path)) { SetLocal(item.Id, item.Path, record, revision); return; }
+                CloudState.Entry entry = new CloudState.Entry();
+                entry.File = item.File; entry.Revision = revision; entry.Hash = Json.Hash(record);
+                state.Records[item.Id] = entry;
+                item.Hash = "";   // differs from the entry: Receive leaves the file alone
+            }
+        }
+
         void SetLocal(string id, string path, JsonObject record, int revision)
         {
             Files.WriteJson(path, record);
@@ -476,12 +530,21 @@ namespace CompInfo
             state.Records[id] = entry;
         }
 
-        void RemoveLocal(string id)
+        // false: the file was changed meanwhile and stays (as a record deleted in the cloud but changed here).
+        bool RemoveLocal(string id)
         {
-            Item item;
-            if (local.TryGetValue(id, out item) && File.Exists(item.Path)) File.Delete(item.Path);
-            local.Remove(id);
-            state.Records.Remove(id);
+            lock (Files.RecordLock)
+            {
+                Item item;
+                if (local.TryGetValue(id, out item) && File.Exists(item.Path))
+                {
+                    if (ChangedMeanwhile(id, item.Path)) return false;
+                    File.Delete(item.Path);
+                }
+                local.Remove(id);
+                state.Records.Remove(id);
+                return true;
+            }
         }
 
         static string Title(Item item)
@@ -521,7 +584,7 @@ namespace CompInfo
                 {
                     JsonObject device = (JsonObject)o["device"];
                     int revision = Int(device["revision"]);
-                    SetLocal(item.Id, item.Path, (JsonObject)device["data"], revision);
+                    Accepted(item, (JsonObject)device["data"], revision);
                     if (!(o["changed"] is bool && (bool)o["changed"])) Counts.PushedSame++;
                     else if (revision == 1) Counts.PushedNew++;
                     else Counts.PushedUpdated++;
@@ -553,8 +616,8 @@ namespace CompInfo
                     if (action == "defer") { Counts.Deferred++; return; }
                     if (action == "cloud")
                     {
-                        SetLocal(item.Id, item.Path, (JsonObject)current["data"], Int(current["revision"]));
-                        Counts.ReceivedUpdated++;
+                        if (TakeCloud(item.Id, item.Path, (JsonObject)current["data"], Int(current["revision"]))) Counts.ReceivedUpdated++;
+                        else Counts.Deferred++;
                         return;
                     }
                     // Local or merged version: send it on top of the cloud revision just reviewed.
@@ -574,7 +637,7 @@ namespace CompInfo
                         details += "\n\n" + (deletionNewer ? L.T("Удаление в облаке новее локального изменения.") : L.T("Локальное изменение новее удаления в облаке."));
                     int choice = ui.DeletedInCloud(Title(item), details, deletionNewer);
                     if (choice == 0) { restore = true; continue; }
-                    if (choice == 1) { RemoveLocal(item.Id); Counts.Deleted++; return; }
+                    if (choice == 1) { if (RemoveLocal(item.Id)) Counts.Deleted++; else Counts.Deferred++; return; }
                     Counts.Deferred++;
                     return;
                 }
@@ -658,7 +721,7 @@ namespace CompInfo
                     if (device["deleted"] is bool && (bool)device["deleted"])
                     {
                         if (item == null) state.Records.Remove(id);
-                        else if (!locallyChanged) { RemoveLocal(id); Counts.Deleted++; }
+                        else if (!locallyChanged && RemoveLocal(id)) Counts.Deleted++;
                         continue;
                     }
                     if (locallyChanged) continue;
@@ -692,7 +755,7 @@ namespace CompInfo
                     bool isNew = item == null;
                     if (isNew || Json.Hash(data) != item.Hash)
                     {
-                        SetLocal(id, path, data, Int(device["revision"]));
+                        if (!TakeCloud(id, path, data, Int(device["revision"]))) continue;
                         if (isNew) Counts.ReceivedNew++; else Counts.ReceivedUpdated++;
                     }
                     else

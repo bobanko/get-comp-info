@@ -75,7 +75,7 @@ namespace CompInfo.Wpf
 
         void Busy(bool value)
         {
-            running = value;
+            AutoSync.Held = running = value;
             progress.Visibility = value ? Visibility.Visible : Visibility.Hidden;
             check.IsEnabled = install.IsEnabled = !value;
         }

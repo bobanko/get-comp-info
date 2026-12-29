@@ -63,6 +63,7 @@ theme=system          ; system, light, dark
 language=system       ; system, uk, en, ru
 domainUser=CORP\admin ; имя доменной учётной записи разделов «Домен» и «Имя компьютера» (основной домен)
 domainUser.mosi.gvardia.mvs=MOSI\admin ; то же для закрытой сети mosi.gvardia.mvs
+autoSync=on           ; on, off — автоматическая синхронизация с облаком
 joinDomain=gu.gvardia.mvs ; домен, выбранный при последнем вводе
 ```
 

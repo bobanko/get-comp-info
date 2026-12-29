@@ -47,6 +47,10 @@ namespace CompInfo
     {
         static readonly UTF8Encoding Utf8Bom = new UTF8Encoding(true);
 
+        // Held for "read a record again, then write it": the synchronization runs in the background while the program
+        // saves records, and neither may overwrite what the other has just written.
+        public static readonly object RecordLock = new object();
+
         // Links could redirect writes outside the program folder.
         public static void AssertNoLink(string path)
         {
@@ -131,6 +135,15 @@ namespace CompInfo
 
     public static class Records
     {
+        // The program saved a record (not the synchronization); raised on the thread that saved it.
+        public static event Action Changed;
+
+        public static void RaiseChanged()
+        {
+            Action handler = Changed;
+            if (handler != null) handler();
+        }
+
         // The old manual "added to external database" mark is replaced by the computed cloud status.
         public static readonly string[] DeprecatedFields = { "addedToExternalDatabase", "addedToExternalDatabaseAt" };
 

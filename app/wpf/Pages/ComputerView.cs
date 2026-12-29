@@ -15,7 +15,7 @@ namespace CompInfo.Wpf
     // The page opens and is filled without administrator rights; after «Применить» and the confirmation the program starts
     // again with them on this section and hands the whole form over (AdminHandoff), the new copy goes on by itself.
     // The change itself is ComputerChange of SystemChanges.cs, Windows PowerShell commands.
-    public class ComputerView : ScrollViewer, ISection, Resumable
+    public class ComputerView : ScrollViewer, ISection, Resumable, SyncAware
     {
         // Starts the program again with administrator rights on a section, handing over a form (null: none).
         public Action<string, JsonObject> RestartAsAdministrator;
@@ -672,8 +672,11 @@ namespace CompInfo.Wpf
             syncing = true;
             syncNow.IsEnabled = apply.IsEnabled = false;
             status.Note(Glyph.More, L.T("Подключение к облаку…"));
+            bool entered = false;
             try
             {
+                await AutoSync.Enter();
+                entered = true;
                 Window owner = Window.GetWindow(this);
                 CloudClient client = await CloudConnect.Connect(owner);
                 if (client == null) status.Show(Severity.Warning, Glyph.Info, L.T("Синхронизация отменена: ключ не введён."));
@@ -681,6 +684,7 @@ namespace CompInfo.Wpf
                 {
                     var sync = new CloudSync(AppPaths.Root, client, new SyncQuestions(owner, text => status.Note(Glyph.More, text)));
                     SyncCounts c = await Task.Run(() => sync.Run());
+                    AutoSync.Done(c);
                     if (c.Errors.Count == 0) status.Show(Severity.Success, Glyph.Check, L.T("База синхронизирована: получено новых ") + c.ReceivedNew + L.T(", обновлено ") + c.ReceivedUpdated + L.T(". Адрес выбран заново."));
                     else status.Show(Severity.Warning, Glyph.Warning, L.T("Синхронизация завершена с ошибками (") + c.Errors.Count + "): " + c.Errors[0]);
                 }
@@ -688,11 +692,32 @@ namespace CompInfo.Wpf
             catch (Exception e) { status.Show(Severity.Error, Glyph.Warning, L.T("Синхронизация не завершена: ") + e.Message); }
             finally
             {
+                if (entered) AutoSync.Leave();
                 syncing = false;
                 syncNow.IsEnabled = true;
             }
             if (operation == "Join" && !running) await LoadJoinData();
             UpdatePreview();
+        }
+
+        // A synchronization ended in the background: the addresses the colleagues took meanwhile. What the technician
+        // has filled in stays, only an address that turned out to be taken is replaced with the next free one.
+        public async void Synced()
+        {
+            if (!IsVisible || operation != "Join" || running || syncing) return;
+            ShowSyncInfo();
+            if (profiles == null) return;
+            if (profiles.Missing) { await LoadJoinData(); UpdatePreview(); return; }
+            string dataPath = AppPaths.Data;
+            NetworkProfiles known = profiles;
+            AddressBook fresh;
+            try { fresh = await Task.Run(() => AddressBook.ForThisComputer(dataPath, known)); }
+            catch (Exception) { return; }
+            if (operation != "Join" || running || syncing || !ReferenceEquals(known, profiles)) return;
+            string planned = PlannedAddress();
+            bool wasFree = planned != null && book.Owner(planned) == null;
+            book = fresh;
+            if (wasFree && book.Owner(planned) != null) PickFree(-1); else AddressChanged();
         }
 
         // ---------- name, apply ----------
@@ -876,7 +901,7 @@ namespace CompInfo.Wpf
             // the new copy gets the whole form and goes on by itself.
             if (!PowerShell.IsAdministrator()) { if (RestartAsAdministrator != null) RestartAsAdministrator(key, FormData()); return; }
 
-            running = true;
+            AutoSync.Held = running = true;
             apply.IsEnabled = syncNow.IsEnabled = false;
             status.Note(Glyph.More, L.T("Выполнение…"));
             r.Progress = text => Dispatcher.BeginInvoke(new Action(() => status.Note(Glyph.More, text)));
@@ -947,7 +972,7 @@ namespace CompInfo.Wpf
                 r.LocalPassword = r.DomainPassword = null;
                 localAccount.ClearPassword();
                 domainAccount.ClearPassword();
-                running = false;
+                AutoSync.Held = running = false;
                 syncNow.IsEnabled = true;
                 if (refresh) Refresh(false); else UpdatePreview();
                 // after this method: the page is free again by then

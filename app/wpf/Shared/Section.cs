@@ -29,4 +29,10 @@ namespace CompInfo.Wpf
     {
         void Start();
     }
+
+    // A section that shows data of the database: called after every synchronization, also an automatic one.
+    public interface SyncAware
+    {
+        void Synced();
+    }
 }

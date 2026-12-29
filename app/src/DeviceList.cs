@@ -238,9 +238,13 @@ namespace CompInfo
         // Saves the comment of a record; returns the record read again.
         public static RecordFile SaveComment(RecordFile r, string comment, CloudState cloud)
         {
-            JsonObject data = Files.ReadRecord(r.Path);
-            data["comment"] = comment;
-            Files.WriteJson(r.Path, data);
+            lock (Files.RecordLock)
+            {
+                JsonObject data = Files.ReadRecord(r.Path);
+                data["comment"] = comment;
+                Files.WriteJson(r.Path, data);
+            }
+            Records.RaiseChanged();
             return Records.Load(r.Path, cloud);
         }
     }

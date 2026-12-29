@@ -13,7 +13,7 @@ namespace CompInfo.Wpf
     // right after the program starts, whenever the data differ from the record, and after the comment is edited.
     // The page shows the computer, where its record is (the database next to the program, the cloud) and what this
     // collection changed. The reading and saving are Collection of Collector.cs.
-    public class CollectView : DockPanel, ISection
+    public class CollectView : DockPanel, ISection, SyncAware
     {
         // Off for screenshots of the interface: they must not write to the database.
         public static bool AutoSave = true;
@@ -170,6 +170,33 @@ namespace CompInfo.Wpf
         }
 
         public void DevicesChanged() { }
+
+        // A synchronization ended: the comment and the marks of the web interface may have come, the cloud line is new.
+        public void Synced()
+        {
+            if (collection == null || busy || !AutoSave) return;
+            if (!System.IO.File.Exists(collection.FilePath))
+            {
+                // deleted in the cloud: the open section reads the computer again, as on opening
+                if (IsVisible) Collect();
+                return;
+            }
+            if (!AutoSync.DataChanged) { ShowStorage(); return; }
+            ShowComment(collection.Refresh(comment.Text));
+            ShowRecord();
+            // The cloud version was collected later than this window read the computer: it stays until the next collection.
+            if (!commentTimer.IsEnabled && collection.HasChanges(comment.Text))
+                SetLocal(Glyph.Check, L.T("сохранено ") + Fmt.Date(collection.Previous.Text("collectedAt")), "Good");
+        }
+
+        void ShowComment(string text)
+        {
+            if (comment.Text == text) return;
+            filling = true;
+            comment.Text = text;
+            comment.CaretIndex = text.Length;
+            filling = false;
+        }
 
         void SetBusy(bool value)
         {
@@ -402,6 +429,7 @@ namespace CompInfo.Wpf
             {
                 JsonObject saved = collection.Save(comment.Text);
                 collection.Previous = saved;
+                ShowComment(saved.Text("comment") ?? "");
                 ShowRecord();
                 SetLocal(Glyph.Check, (isNew ? L.T("новая запись сохранена в ") : L.T("сохранено в ")) + DateTime.Now.ToString("HH:mm"), "Good");
             }

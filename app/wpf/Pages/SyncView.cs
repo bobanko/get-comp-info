@@ -11,13 +11,15 @@ namespace CompInfo.Wpf
 {
     // «Синхронизация с облаком» (SyncPage of CloudPages.cs on WinForms): the personal key, then CloudSync of Cloud.cs
     // in the background; its questions (a conflict, a record deleted in the cloud) come to the window as dialogs.
-    public class SyncView : DockPanel, ISection, SyncStarter
+    public class SyncView : DockPanel, ISection, SyncStarter, SyncAware
     {
         // «Доступна новая версия»: the window opens «Обновление».
         public Action UpdateRequested;
 
         readonly TextBlock server = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) };
         readonly Button start = new Button { HorizontalAlignment = HorizontalAlignment.Left };
+        readonly CheckBox auto = new CheckBox { Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+        readonly TextBlock autoState = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(26, 2, 0, 0) };
         readonly ProgressBar progress = new ProgressBar { IsIndeterminate = true, Visibility = Visibility.Hidden, Margin = new Thickness(0, 10, 0, 0) };
         readonly StatusLine step = new StatusLine { Margin = new Thickness(0, 10, 0, 10) };
         readonly Grid counts = new Grid { Visibility = Visibility.Collapsed };
@@ -38,6 +40,14 @@ namespace CompInfo.Wpf
             start.Click += delegate { Run(); };
             SetDock(start, Dock.Top);
             Children.Add(start);
+            auto.Content = L.T("Автоматически");
+            auto.ToolTip = L.T("При запуске программы, после изменения записи, при появлении сети, при открытии базы и настройки сети и каждые 15 минут, если есть интернет.");
+            auto.IsChecked = AutoSync.Enabled;
+            auto.Click += delegate { AutoSync.Enabled = auto.IsChecked == true; ShowAuto(); };
+            SetDock(auto, Dock.Top);
+            Children.Add(auto);
+            SetDock(autoState, Dock.Top);
+            Children.Add(autoState);
             progress.SetResourceReference(StyleProperty, "ThinProgress");
             SetDock(progress, Dock.Top);
             Children.Add(progress);
@@ -68,6 +78,29 @@ namespace CompInfo.Wpf
         {
             if (running) return;
             start.Focus();
+            ShowServer();
+        }
+
+        public void Synced() { if (!running) ShowServer(); }
+
+        // Under the checkbox: when the program synchronizes by itself, or the result of the last time.
+        void ShowAuto()
+        {
+            bool result = AutoSync.Enabled && AutoSync.Message != null;
+            autoState.Text = result ? L.T("Последний раз: ") + AutoSync.Message : (string)auto.ToolTip;
+            autoState.SetResourceReference(TextBlock.ForegroundProperty, result && AutoSync.Level == Severity.Warning ? "Warn" : "Muted");
+            if (AutoSync.NewVersion != null) ShowNewVersion(AutoSync.NewVersion);
+        }
+
+        void ShowNewVersion(string version)
+        {
+            Glyph.Label(newVersion, Glyph.Update, L.T("Доступна новая версия программы ") + version + L.T(": раздел «Обновление» (нажмите здесь)."));
+            newVersion.Visibility = Visibility.Visible;
+        }
+
+        void ShowServer()
+        {
+            ShowAuto();
             try
             {
                 CloudState state = CloudState.ForDisplay(AppPaths.Root);
@@ -96,14 +129,18 @@ namespace CompInfo.Wpf
             countsFrame.Visibility = errors.Visibility = newVersion.Visibility = Visibility.Collapsed;
             step.Note(Glyph.More, L.T("Подключение к облаку…"));
             progress.Visibility = Visibility.Visible;
+            bool entered = false;
             try
             {
+                await AutoSync.Enter();   // an automatic one may be running
+                entered = true;
                 Window owner = Window.GetWindow(this);
                 CloudClient client = await CloudConnect.Connect(owner);
                 if (client == null) { step.Show(Severity.Warning, Glyph.Info, L.T("Синхронизация отменена: ключ не введён.")); return; }
                 step.Note(Glyph.Person, L.T("Пользователь: ") + CloudClient.UserText(client.User));
                 var sync = new CloudSync(AppPaths.Root, client, new SyncQuestions(owner, text => step.Note(Glyph.More, text)));
                 SyncCounts c = await Task.Run(() => sync.Run());
+                AutoSync.Done(c);
                 ShowCounts(c);
                 if (c.Errors.Count == 0) step.Show(Severity.Success, Glyph.Check, L.T("Синхронизация завершена."));
                 else step.Show(Severity.Warning, Glyph.Warning, L.T("Синхронизация завершена с ошибками (") + c.Errors.Count + ").");
@@ -115,6 +152,7 @@ namespace CompInfo.Wpf
             }
             finally
             {
+                if (entered) AutoSync.Leave();
                 progress.Visibility = Visibility.Hidden;
                 running = false;
                 start.IsEnabled = true;
@@ -147,11 +185,7 @@ namespace CompInfo.Wpf
                 errors.Text = L.T("Ошибки:\r\n") + string.Join("\r\n", c.Errors);
                 errors.Visibility = Visibility.Visible;
             }
-            if (c.NewVersion != null)
-            {
-                Glyph.Label(newVersion, Glyph.Update, L.T("Доступна новая версия программы ") + c.NewVersion + L.T(": раздел «Обновление» (нажмите здесь)."));
-                newVersion.Visibility = Visibility.Visible;
-            }
+            if (c.NewVersion != null) ShowNewVersion(c.NewVersion);
         }
 
         void AddCount(string name, int value, bool warnWhenAny)

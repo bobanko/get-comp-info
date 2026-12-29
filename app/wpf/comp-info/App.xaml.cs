@@ -35,6 +35,7 @@ namespace CompInfo.Wpf
 
             if (shot != null) { CollectView.AutoSave = false; Screenshot(shot, StandaloneStart.Option(args, "--screenshot", 2), StandaloneStart.Option(args, "--screenshot", 3), StandaloneStart.Option(args, "--width", 1), StandaloneStart.Option(args, "--height", 1)); return; }
 
+            AutoSync.Start();
             // Started with administrator rights to finish a change filled in the copy without them.
             string handoffPipe = StandaloneStart.Option(args, "--handoff", 1);
             JsonObject handoff = handoffPipe != null ? AdminHandoff.Receive(handoffPipe) : null;

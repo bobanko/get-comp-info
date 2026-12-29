@@ -20,6 +20,8 @@ namespace CompInfo.Wpf
         public Func<string> Describe;
         FrameworkElement view;
 
+        // the page, or null when the section has not been opened yet
+        public FrameworkElement Opened { get { return view; } }
         public FrameworkElement View { get { return view ?? (view = Create()); } }
         public ISection Page { get { return View as ISection; } }
     }
@@ -42,6 +44,7 @@ namespace CompInfo.Wpf
         readonly TextBlock description = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(1, 2, 0, 12) };
         readonly ContentControl host = new ContentControl { Focusable = false };
         Section current;
+        TextBlock syncBadge;
 
         public ToolboxWindow(string startPage)
         {
@@ -105,6 +108,8 @@ namespace CompInfo.Wpf
             };
             Loaded += delegate
             {
+                AutoSync.Ended = Synced;
+                ShowSyncBadge();
                 Section start = Find(startPage ?? "") ?? sections[0];
                 if (Handoff != null && start.View is Resumable resumable) resumable.Resume(Handoff);
                 Handoff = null;
@@ -117,6 +122,22 @@ namespace CompInfo.Wpf
                             collect.StartInBackground();
                     }), System.Windows.Threading.DispatcherPriority.Background);
             };
+        }
+
+        // A synchronization ended: the sections that show the database read it again.
+        void Synced()
+        {
+            ShowSyncBadge();
+            foreach (Section s in sections)
+                if (s.Opened is SyncAware page) page.Synced();
+        }
+
+        // The globe of «Синхронизация» is orange while the automatic synchronization waits for the user.
+        void ShowSyncBadge()
+        {
+            if (syncBadge == null) return;
+            syncBadge.SetResourceReference(TextBlock.ForegroundProperty, AutoSync.Attention ? "Warn" : "Accent");
+            syncBadge.ToolTip = AutoSync.Attention ? AutoSync.Message : null;
         }
 
         // Form handed over by the copy without administrator rights (--handoff), for the start section.
@@ -174,7 +195,7 @@ namespace CompInfo.Wpf
             {
                 new Section { Key = "collect", Title = L.T("Сбор информации о компьютере"), NavTitle = L.T("Сбор информации"), Icon = Glyph.Computer,
                     Create = () => new CollectView { SyncRequested = window.OpenSync },
-                    Description = L.T("Сведения об этом компьютере сохраняются в базу рядом с программой сами: при запуске и при любом изменении, в том числе комментария. В облако запись попадает при синхронизации.") },
+                    Description = L.T("Сведения об этом компьютере сохраняются в базу рядом с программой сами: при запуске и при любом изменении, в том числе комментария. В облако запись попадает при синхронизации, автоматической или по кнопке.") },
                 new Section { Key = "domain", Title = L.T("Домен"), Icon = Glyph.Domain, NeedsAdmin = true,
                     Create = () => new ComputerView(true) { RestartAsAdministrator = window.RestartAsAdministrator },
                     Description = L.T("Ввод в домен gu.gvardia.mvs со свободным IP-адресом из базы или в закрытую сеть mosi.gvardia.mvs (адрес по DHCP) и вывод в рабочую группу WORKGROUP с возвратом сети на DHCP. Префикс имени меняется вместе с доменом. Если для ввода меняется имя, сначала переименование и перезагрузка, затем ввод. После изменения нужна перезагрузка.") },
@@ -225,6 +246,7 @@ namespace CompInfo.Wpf
                 title.Text = s.Title;
                 description.Text = s.Describe == null ? s.Description : s.Describe();
                 foreach (KeyValuePair<Section, Button> pair in items) Mark(pair.Key, pair.Value, pair.Key == s);
+                if (s.Key == "domain" || s.Key == "lan" || s.Key == "database") AutoSync.DataNeeded();
             }
             if (s.Page != null) Dispatcher.BeginInvoke(new Action(() => s.Page.Opened()), System.Windows.Threading.DispatcherPriority.Loaded);
         }
@@ -309,6 +331,7 @@ namespace CompInfo.Wpf
                 var globe = Glyph.Block(Glyph.Globe, 12, "Accent");
                 globe.Margin = new Thickness(6, 0, 0, 0);
                 badges.Children.Add(globe);
+                if (s.Key == "sync") syncBadge = globe;
             }
             Grid.SetColumn(badges, 2);
             grid.Children.Add(badges);

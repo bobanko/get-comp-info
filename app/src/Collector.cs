@@ -174,10 +174,32 @@ namespace CompInfo
 
         public JsonObject Save(string comment)
         {
-            // The actual save time, after the user has confirmed.
-            JsonObject record = Build(comment, DateTime.Now.ToString("o"));
-            Files.WriteJson(FilePath, record);
+            JsonObject record;
+            lock (Files.RecordLock)
+            {
+                comment = Refresh(comment);
+                // The actual save time, after the user has confirmed.
+                record = Build(comment, DateTime.Now.ToString("o"));
+                Files.WriteJson(FilePath, record);
+            }
+            Records.RaiseChanged();
             return record;
+        }
+
+        // The file may be newer than Previous: a synchronization brought the comment and the marks of the web interface.
+        // Returns the comment to show and save: the one of the file unless the user has changed it here.
+        public string Refresh(string comment)
+        {
+            JsonObject now;
+            try
+            {
+                if (!File.Exists(FilePath)) return comment;
+                now = Files.ReadRecord(FilePath);
+            }
+            catch (Exception) { return comment; }
+            bool edited = (comment ?? "") != PreviousComment;
+            Previous = now;
+            return edited ? comment : PreviousComment;
         }
 
         // Values the program has just set; null fields are taken from the computer as it is now.

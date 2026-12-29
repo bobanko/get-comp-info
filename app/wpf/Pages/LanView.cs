@@ -12,7 +12,7 @@ namespace CompInfo.Wpf
     // adapter. The address is built from left to right: network . segment . building . computer. The form starts from what
     // the adapter has now; a table shows «now» against «after applying». The command itself asks for administrator rights
     // (LanSetup.Apply runs Windows PowerShell elevated), so the page needs no restart.
-    public class LanView : ScrollViewer, ISection
+    public class LanView : ScrollViewer, ISection, SyncAware
     {
         readonly StatusLine profilesNote = new StatusLine { Margin = new Thickness(0, 0, 0, 10) };
         readonly ComboBox adapter = new ComboBox { MaxDropDownHeight = 320 };
@@ -226,6 +226,8 @@ namespace CompInfo.Wpf
         }
 
         // The addresses of the other computers of the local database: which numbers are free.
+        public void Synced() { if (IsVisible && !running) LoadBook(); }
+
         async void LoadBook()
         {
             bookLoaded = false;
@@ -495,7 +497,7 @@ namespace CompInfo.Wpf
             string question = (l == null ? L.T("Включить автоматическую настройку (DHCP)") : L.T("Назначить адрес ") + ip) + L.T(" на адаптере «") + a.Name + "»?\n\n" +
                 L.T("Текущее сетевое подключение может временно прерваться.") + (PowerShell.IsAdministrator() ? "" : L.T("\nWindows запросит права администратора."));
             if (!Dialog.Ask(Window.GetWindow(this), question, L.T("Применить"), L.T("Отмена"), Severity.Info, L.T("Настройка сети"))) return;
-            running = true;
+            AutoSync.Held = running = true;
             apply.IsEnabled = false;
             status.Note(Glyph.More, L.T("Применение настроек…"));
             try
@@ -521,7 +523,7 @@ namespace CompInfo.Wpf
             catch (Exception e) { status.Show(Severity.Error, Glyph.Warning, L.T("Не удалось завершить настройку сети: ") + e.Message); }
             finally
             {
-                running = false;
+                AutoSync.Held = running = false;
                 UpdateSummary();
                 LoadAdapters();
             }

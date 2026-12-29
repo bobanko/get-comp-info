@@ -6,6 +6,7 @@
 /sync-targets.json
 /cloud-key.txt
 /cloud-state.json
+/cloud-sync.lock
 /.update/
 /dist/
 /diagnostics/

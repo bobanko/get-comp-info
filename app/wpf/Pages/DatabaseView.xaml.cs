@@ -10,7 +10,7 @@ namespace CompInfo.Wpf
 {
     // «База устройств» (DatabasePage.cs on WinForms): the records of this copy with the search in any alphabet,
     // the filters of the web device list, the sort by a column title, the card of a computer and the CSV export.
-    public partial class DatabaseView : UserControl, ISection
+    public partial class DatabaseView : UserControl, ISection, SyncAware
     {
         readonly DeviceList list = new DeviceList();
         readonly TextBlock[] arrows = new TextBlock[9];
@@ -101,6 +101,7 @@ namespace CompInfo.Wpf
 
         public bool CanLeave() { return true; }
         public void DevicesChanged() { }
+        public void Synced() { if (IsVisible && AutoSync.DataChanged) Reload(); }
 
         void Reload()
         {

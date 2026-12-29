@@ -62,6 +62,7 @@ namespace CompInfo
             Run("program files and versions", ProgramFiles);
             Run("program update install", InstallRelease);
             Run("synchronization with a fake cloud", Synchronization);
+            Run("automatic synchronization", AutomaticSynchronization);
             Run("translations cover the interface", delegate { Translations(Path.Combine(fixtures, "..")); });
             Run("settings file", SettingsFile);
             Console.WriteLine(failures == 0 ? "All checks passed." : failures + " check(s) failed.");
@@ -1200,6 +1201,105 @@ namespace CompInfo
             JsonObject r = new JsonObject();
             r["computerId"] = id; r["hostname"] = host; r["comment"] = comment;
             return r;
+        }
+
+        // Saves a record while the cloud is asked: Progress comes between the reading of data\ and the requests.
+        class SavingQuestions : ScriptedQuestions, ISyncQuestions
+        {
+            public Action Save;
+            void ISyncQuestions.Progress(string text) { if (Save != null) { Action a = Save; Save = null; a(); } }
+        }
+
+        static void AutomaticSynchronization()
+        {
+            // the times
+            DateTime t = new DateTime(2026, 12, 29, 9, 0, 0, DateTimeKind.Utc);
+            AutoSyncSchedule s = new AutoSyncSchedule();
+            Check(!s.Due(t.AddDays(1)), "nothing is due before the first request");
+            s.Request(t, AutoSyncSchedule.AfterStart);
+            Check(!s.Due(t) && s.Due(t.AddSeconds(1)), "due after the start");
+            s.Started();
+            Check(!s.Due(t.AddSeconds(5)), "not due while running");
+            s.Request(t, AutoSyncSchedule.AfterChange);
+            s.Finished(t.AddSeconds(5), true);
+            Check(s.Due(t.AddSeconds(10)), "a change made during a synchronization is sent soon");
+            s.Started(); s.Finished(t, true);
+            Check(!s.Due(t.AddSeconds(AutoSyncSchedule.Period - 1)) && s.Due(t.AddSeconds(AutoSyncSchedule.Period)), "then every 15 minutes");
+            s.DataNeeded(t.AddSeconds(60));
+            Check(!s.Due(t.AddSeconds(60)), "fresh data are not asked again");
+            s.DataNeeded(t.AddSeconds(AutoSyncSchedule.FreshEnough + 1));
+            Check(s.Due(t.AddSeconds(AutoSyncSchedule.FreshEnough + 1)), "old data are");
+            s.Started(); s.Finished(t, false);
+            Check(!s.Due(t.AddSeconds(59)) && s.Due(t.AddSeconds(60)), "a failure is repeated in a minute");
+            s.Started(); s.Finished(t, false);
+            Check(!s.Due(t.AddSeconds(119)) && s.Due(t.AddSeconds(120)), "then the pauses grow");
+            s.NetworkChanged(t);
+            Check(s.Due(t.AddSeconds(5)), "the network appeared");
+            s.Started(); s.Finished(t, false);
+            Check(s.Due(t.AddSeconds(60)), "and the pauses start again");
+            s.Started(); s.Finished(t, true);
+            Check(!s.Due(t.AddDays(-30)) && s.Due(t.AddDays(-30).AddSeconds(AutoSyncSchedule.Period)), "the clock was set back");
+
+            string root = TempDir();
+            using (FakeCloud cloud = new FakeCloud())
+            {
+                try
+                {
+                    string data = Path.Combine(root, "data"), a = Path.Combine(data, "A.json"), n = Path.Combine(data, "N.json");
+                    Directory.CreateDirectory(data);
+                    CloudClient client = new CloudClient(cloud.ApiUrl, FakeCloud.Key);
+                    Files.WriteJson(a, Rec("A", "pc-a", "1"));
+                    new CloudSync(root, client, new SilentQuestions()).Run();
+                    Check(cloud.Devices["A"].Data.Text("comment") == "1", "the silent synchronization sends");
+
+                    // the record is saved while it is being sent
+                    Files.WriteJson(a, Rec("A", "pc-a", "2"));
+                    SavingQuestions ui = new SavingQuestions { Save = () => Files.WriteJson(a, Rec("A", "pc-a", "3")) };
+                    SyncCounts c = new CloudSync(root, client, ui).Run();
+                    Check(cloud.Devices["A"].Data.Text("comment") == "2" && Files.ReadRecord(a).Text("comment") == "3", "a record saved meanwhile is not overwritten");
+                    c = new CloudSync(root, client, new SilentQuestions()).Run();
+                    Check(c.PushedUpdated == 1 && c.Deferred == 0 && cloud.Devices["A"].Data.Text("comment") == "3", "and goes to the cloud next time");
+
+                    // a cloud version comes for a record saved meanwhile: a conflict next time, nobody's change is lost
+                    cloud.Put("A", Rec("A", "pc-a", "cloud"), false);
+                    cloud.Put("N", Rec("N", "pc-n", "cloud"), false);
+                    ui.Save = () => { Files.WriteJson(a, Rec("A", "pc-a", "4")); Files.WriteJson(n, Rec("N", "pc-n", "local")); };
+                    c = new CloudSync(root, client, ui).Run();
+                    Check(Files.ReadRecord(a).Text("comment") == "4" && Files.ReadRecord(n).Text("comment") == "local", "the cloud version does not overwrite them");
+                    c = new CloudSync(root, client, new SilentQuestions()).Run();
+                    Check(c.Deferred == 2 && cloud.Devices["A"].Data.Text("comment") == "cloud" && Files.ReadRecord(a).Text("comment") == "4", "conflicts wait for the user: " + c.Deferred);
+
+                    // deleted in the cloud, changed here meanwhile
+                    Files.WriteJson(Path.Combine(data, "D.json"), Rec("D", "pc-d", ""));
+                    new CloudSync(root, client, new SilentQuestions()).Run();
+                    cloud.Put("D", null, true);
+                    ui.Save = () => Files.WriteJson(Path.Combine(data, "D.json"), Rec("D", "pc-d", "new"));
+                    new CloudSync(root, client, ui).Run();
+                    Check(File.Exists(Path.Combine(data, "D.json")), "a record changed meanwhile is not deleted");
+
+                    // one at a time
+                    string refused = null;
+                    ui.Save = () => { try { new CloudSync(root, client, new SilentQuestions()).Run(); } catch (IOException e) { refused = e.Message; } };
+                    new CloudSync(root, client, ui).Run();
+                    Check(refused != null && refused.Contains("другое окно"), "a second synchronization of the copy is refused: " + refused);
+                    Check(!File.Exists(Path.Combine(root, "cloud-sync.lock")), "the lock file disappears");
+
+                    // the collection in memory is older than the file
+                    Collection k = new Collection { Snapshot = new ComputerSnapshot { Hostname = "pc-k" }, Identity = new Identity.Result { Id = "K", Source = "uuid" }, FilePath = Path.Combine(data, "K.json") };
+                    int raised = 0;
+                    Action count = () => raised++;
+                    Records.Changed += count;
+                    k.Previous = k.Save("old");
+                    JsonObject web = Files.ReadRecord(k.FilePath);
+                    web["comment"] = "from the web"; web["inventoried"] = true;
+                    Files.WriteJson(k.FilePath, web);
+                    JsonObject kept = k.Save("old");
+                    Check(kept.Text("comment") == "from the web" && true.Equals(kept["inventoried"]), "the comment and marks that came from the cloud stay");
+                    Check(k.Save("typed").Text("comment") == "typed" && raised == 3, "a comment typed here wins; saves are announced: " + raised);
+                    Records.Changed -= count;
+                }
+                finally { Directory.Delete(root, true); }
+            }
         }
 
         static void Synchronization()
