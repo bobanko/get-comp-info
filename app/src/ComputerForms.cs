@@ -109,6 +109,14 @@ namespace CompInfo
                 .Translate(typeof(System.Security.Principal.SecurityIdentifier)).Value;
         }
 
+        // A user of the domain cannot sign in after the computer has left it: the program would not open for them.
+        public static bool SessionUserIsLocal()
+        {
+            const int DomainName = 7;
+            try { return string.Equals(SessionInfo(DomainName), Environment.MachineName, StringComparison.OrdinalIgnoreCase); }
+            catch (Exception) { return false; }
+        }
+
         public static string Command(string exe, string page) { return "\"" + exe + "\" --page " + page; }
 
         // False when it could not be set: the user opens the program by hand.

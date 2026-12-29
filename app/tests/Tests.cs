@@ -530,6 +530,14 @@ namespace CompInfo
             Check(s.NextJoin == plan, "the receipt is already cleared");
             s.PartOfDomain = true;
             Check(s.NextJoin == null, "already in a domain");
+            // a new name in the main domain: out under the new name, then the same join
+            ComputerState left = new ComputerState { Name = "FR-042-OLD", Domain = "gu.gvardia.mvs", PartOfDomain = true, Boot = "1", PendingName = "FR-042-BOB", JoinPlan = plan };
+            left.Receipt = new Dictionary<string, string> { { "Boot", "1" }, { "Operation", "Leave" }, { "Name", "FR-042-BOB" }, { "Domain", "WORKGROUP" }, { "PartOfDomain", "0" } };
+            Check(left.NextJoin == null, "leaving: no join before the restart");
+            left.Boot = "2"; left.PendingName = null; left.Name = "FR-042-BOB";
+            Check(left.NextJoin == null, "still in the domain after the restart");
+            left.PartOfDomain = false; left.Domain = "WORKGROUP";
+            Check(left.NextJoin == plan, "left under the new name: the join goes on");
             Check(RunAfterRestart.Command(@"E:\my tools\comp-info.exe", "domain") == "\"E:\\my tools\\comp-info.exe\" --page domain", "command after the restart");
             using (System.Security.Principal.WindowsIdentity me = System.Security.Principal.WindowsIdentity.GetCurrent())
                 if (Environment.UserInteractive && Environment.GetEnvironmentVariable("CI") == null)
@@ -549,6 +557,7 @@ namespace CompInfo
             Check(p.Domains.Count == 2 && p.Domains[0] == "gu.gvardia.mvs" && p.Domains[1] == "mosi.gvardia.mvs", "unit domains: main first");
             Check(p.KnownDomain("GU.GVARDIA.MVS.") == "gu.gvardia.mvs" && p.KnownDomain("Mosi.Gvardia.Mvs") == "mosi.gvardia.mvs", "unit domain in any case");
             Check(p.KnownDomain("other.example") == null && p.KnownDomain(null) == null && p.KnownDomain("WORKGROUP") == null, "not a unit domain");
+            Check(p.RejoinsToRename("GU.gvardia.mvs.") && !p.RejoinsToRename("mosi.gvardia.mvs") && !p.RejoinsToRename("WORKGROUP") && !p.RejoinsToRename(null), "a new name in the main domain needs joining again");
             Check(p.IsClosed("mosi.gvardia.mvs") && !p.IsClosed("gu.gvardia.mvs") && !p.IsClosed(""), "closed network domain");
             Check(ComputerNaming.Suggested("IF-042-IVANOV", "FR", p, null, null) == "FR-042-IVANOV", "suggested: keep designation");
             Check(ComputerNaming.Suggested("DESKTOP-ABC", "IF", p, "Петров", null) == "IF-042-PETROV", "suggested: from designation");
