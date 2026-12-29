@@ -129,6 +129,12 @@ namespace CompInfo
             ". Файлы прежней версии лежат в ", ". Файли попередньої версії лежать у ", ". Files of the previous version are in ",
             "Обновление не удалось, прежняя версия восстановлена: ", "Оновлення не вдалося, попередню версію відновлено: ", "The update failed, the previous version was restored: ",
 
+            // ---------- Один экземпляр программы ----------
+            "Программа уже запущена", "Програму вже запущено", "The program is already running",
+            "Уже открыта другая копия программы:\r\n", "Уже відкрита інша копія програми:\r\n", "Another copy of the program is already open:\r\n",
+            "\r\n\r\nУ каждой копии своя база. Чтобы открыть эту копию, сначала закройте ту.", "\r\n\r\nУ кожної копії своя база. Щоб відкрити цю копію, спочатку закрийте ту.", "\r\n\r\nEach copy has a database of its own. To open this copy, close that one first.",
+            "Программа уже запущена, но её окно не найдено. Завершите comp-info.exe в диспетчере задач и запустите программу ещё раз.", "Програму вже запущено, але її вікно не знайдено. Завершіть comp-info.exe у диспетчері завдань і запустіть програму ще раз.", "The program is already running, but its window was not found. End comp-info.exe in Task Manager and start the program again.",
+
             // ---------- Ключ доступа ----------
             "Ключ из cloud-key.txt не подошёл: ", "Ключ з cloud-key.txt не підійшов: ", "The key in cloud-key.txt was not accepted: ",
             "Ключ доступа к облаку", "Ключ доступу до хмари", "Cloud access key",

@@ -23,9 +23,6 @@ namespace CompInfo.Wpf
             CrashReport.Install(this, "CHAGEAR Toolbox", "toolbox@chagear.top", reports);
             // TLS 1.2 is not always on by default in .NET Framework.
             System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
-            // the files the previous update left (as comp-info.exe on WinForms did)
-            ProgramUpdate.RemoveLeftovers();
-
             // comp-info.ini of this copy (Settings of Lang.cs), shared with comp-info.exe.
             var preferences = Settings.Snapshot();
             WpfTheme.Start(StandaloneStart.Option(args, "--theme", 1) ?? preferences("theme", "system"));
@@ -35,11 +32,17 @@ namespace CompInfo.Wpf
 
             if (shot != null) { CollectView.AutoSave = false; Screenshot(shot, StandaloneStart.Option(args, "--screenshot", 2), StandaloneStart.Option(args, "--screenshot", 3), StandaloneStart.Option(args, "--width", 1), StandaloneStart.Option(args, "--height", 1)); return; }
 
+            // One program: a second start shows the open window.
+            string page = StandaloneStart.Option(args, "--page", 1);
+            if (!SingleInstance.Start(ToolboxWindow.NumberOf(page))) { Shutdown(); return; }
+            // the files the previous update left (as comp-info.exe on WinForms did)
+            ProgramUpdate.RemoveLeftovers();
+
             AutoSync.Start();
             // Started with administrator rights to finish a change filled in the copy without them.
             string handoffPipe = StandaloneStart.Option(args, "--handoff", 1);
             JsonObject handoff = handoffPipe != null ? AdminHandoff.Receive(handoffPipe) : null;
-            Open(new ToolboxWindow(StandaloneStart.Option(args, "--page", 1)) { Handoff = handoff });
+            Open(new ToolboxWindow(page) { Handoff = handoff });
         }
 
         static void Open(ToolboxWindow w)

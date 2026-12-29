@@ -165,10 +165,11 @@ namespace CompInfo.Wpf
             try
             {
                 string exe = Process.GetCurrentProcess().MainModule.FileName;
+                SingleInstance.Release();
                 Process.Start(new ProcessStartInfo(exe, "--page update") { WorkingDirectory = AppPaths.Root, UseShellExecute = false });
                 Window.GetWindow(this).Close();
             }
-            catch (Exception e) { Dialog.Show(Window.GetWindow(this), L.T("Не удалось перезапустить программу: ") + e.Message); }
+            catch (Exception e) { SingleInstance.TakeAgain(); Dialog.Show(Window.GetWindow(this), L.T("Не удалось перезапустить программу: ") + e.Message); }
         }
     }
 }

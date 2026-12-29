@@ -104,7 +104,9 @@ namespace CompInfo.Wpf
             SourceInitialized += delegate
             {
                 HwndSource source = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
-                if (source != null) source.AddHook(DeviceHook);
+                if (source == null) return;
+                source.AddHook(DeviceHook);
+                SingleInstance.Attach(source, number => { if (number <= sections.Count) Open(sections[number - 1]); });
             };
             Loaded += delegate
             {
@@ -157,9 +159,11 @@ namespace CompInfo.Wpf
             }
             var info = new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName, "--page " + page + (pipeName != null ? " --handoff " + pipeName : ""))
             { UseShellExecute = true, Verb = "runas", WorkingDirectory = AppPaths.Root };
+            SingleInstance.Release();
             try { Process.Start(info); }
             catch (System.ComponentModel.Win32Exception ex)
             {
+                SingleInstance.TakeAgain();
                 if (pipe != null) pipe.Dispose();
                 // 1223: the user said no in the UAC window
                 if (ex.NativeErrorCode != 1223) Dialog.Show(this, L.T("Не удалось запустить программу с правами администратора: ") + ex.Message);
@@ -226,6 +230,9 @@ namespace CompInfo.Wpf
             };
             return list;
         }
+
+        // The 1-based place of a section, for a second start with --page (SingleInstance); 0 when there is none.
+        public static int NumberOf(string key) { return Sections(null).FindIndex(s => s.Key == key) + 1; }
 
         public Section Find(string key)
         {
