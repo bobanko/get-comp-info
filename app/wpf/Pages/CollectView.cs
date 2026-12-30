@@ -22,8 +22,8 @@ namespace CompInfo.Wpf
         public Action SyncRequested;
 
         // Order of the values; the last ones are of little interest, shown in grey. partOfDomain is a mark on the line of the domain.
-        static readonly string[] ListedFields = { "hostname", "ip", "mac", "domain", "windows", "computer", "serial", "username", "computerId", "windowsMachineGuid" };
-        static readonly string[] MinorFields = { "username", "computerId", "windowsMachineGuid" };
+        static readonly string[] ListedFields = { "domain", "hostname", "ip", "mac", "computer", "windows", "serial", "username", "computerId", "windowsMachineGuid" };
+        static readonly string[] MinorFields = { "serial", "username", "computerId", "windowsMachineGuid" };
 
         readonly ProgressBar progress = new ProgressBar { IsIndeterminate = true, Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed };
         readonly StatusLine state = new StatusLine { Margin = new Thickness(0, 0, 0, 10) };
