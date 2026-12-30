@@ -348,29 +348,25 @@ namespace CompInfo.Wpf
                 AddCell(f.Label, i, 0, "Muted");
                 TextBox value = AddCell(Shown(f.Current), i, 1, string.IsNullOrEmpty(f.Current) || minor ? "Muted" : null);
                 string previous = Shown(f.Previous);
+                if (f.Name == "windows") AddMark(value, ValueMark.Windows(f.Current));
+                if (f.Name == "ip") AddMark(value, ValueMark.Address(f.Current, NetworkProfiles.Read(AppPaths.File("network-profiles.json"))));
                 if (f.Name == "domain")
                 {
-                    AddMembership(value, current["partOfDomain"]);
-                    string was = Membership(before == null ? null : before["partOfDomain"]);
-                    if (was != null) previous += " (" + was + ")";
+                    AddMark(value, ValueMark.Membership(current["partOfDomain"]));
+                    ValueMark was = ValueMark.Membership(before == null ? null : before["partOfDomain"]);
+                    if (was != null) previous += " (" + was.Text + ")";
                 }
                 if (changed) AddCell(L.T("было: ") + previous, i, 2, "Muted");
             }
             ShowStorage();
         }
 
-        static string Membership(object partOfDomain)
+        // The coloured mark after a value; null: none.
+        void AddMark(TextBox value, ValueMark mark)
         {
-            return partOfDomain is bool ? ((bool)partOfDomain ? L.T("в домене") : L.T("рабочая группа")) : null;
-        }
-
-        // The coloured mark after the name of the domain or workgroup.
-        void AddMembership(TextBox value, object partOfDomain)
-        {
-            string text = Membership(partOfDomain);
-            if (text == null) return;
+            if (mark == null) return;
             values.Children.Remove(value);
-            var pill = new Border { Child = new TextBlock { Text = text }, Tag = (bool)partOfDomain ? "Good" : "Info", Margin = new Thickness(0, 4, 10, 4) };
+            var pill = new Border { Child = new TextBlock { Text = mark.Text }, Tag = mark.Kind, ToolTip = mark.Tip, Margin = new Thickness(0, 4, 10, 4) };
             pill.SetResourceReference(StyleProperty, "Pill");
             var cell = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
             Grid.SetRow(cell, Grid.GetRow(value));

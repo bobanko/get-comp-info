@@ -243,6 +243,16 @@ namespace CompInfo
             Check(!p.Match("10.112.171.129", out office, out segment, out host) && office == null, "the gateway is not a computer address");
             Check(!p.Match("10.112.171.100", out office, out segment, out host) && !p.Match("192.168.1.10", out office, out segment, out host) &&
                 !p.Match("", out office, out segment, out host) && !p.Match("fe80::1", out office, out segment, out host), "foreign addresses leave the form as it is");
+            Func<string, string> mark = a => { ValueMark v = ValueMark.Address(a, p); return v == null ? null : v.Kind + ":" + v.Text; };
+            Check(mark("10.112.171.200") == "Good:Штаб" && mark("10.113.5.20") == "Good:Склад", "mark of an office address: " + mark("10.112.171.200"));
+            string router = "Info:" + L.T("за роутером (NAT)");
+            Check(mark("192.168.1.10") == router && mark("172.16.0.5") == router && mark("172.32.0.5") == "Warn:" + L.T("внешний адрес"), "mark of an address behind a router");
+            Check(mark("10.100.22.5") == "Muted:" + L.T("неизвестная сеть") && ValueMark.Address("10.100.22.5", new NetworkProfiles()) == null, "mark of an unknown internal network");
+            Check(mark("100.92.1.1") == "Muted:" + L.T("VPN или NAT провайдера") && mark("100.128.1.1") == "Warn:" + L.T("внешний адрес"), "mark of a provider address");
+            Check(mark("") == null && mark(null) == null && mark("169.254.1.1") == null && mark("fe80::1") == null, "no mark without an address");
+            Func<string, string> windows = c => { ValueMark v = ValueMark.Windows(c); return v == null ? null : v.Kind; };
+            Check(windows("Майкрософт Windows 11 Pro") == "Good" && windows("Microsoft Windows 10 Pro") == "Warn" && windows("Microsoft Windows 8.1 Pro") == "Bad" &&
+                windows("Microsoft Windows 10 Enterprise LTSC") == null && windows("Microsoft Windows Server 2019 Standard") == null && windows(null) == null, "mark of the Windows version");
             Check(NetworkProfiles.Read(Path.Combine(dir, "none.json")).Missing && NetworkProfiles.Read(Path.Combine(dir, "none.json")).DomainName == null, "missing profiles");
             File.WriteAllText(path, "{\"value\":{\"domainCheckHost\":\"10.0.0.1\",\"domainName\":\" Corp.Example \",\"locations\":[{\"name\":\"A\",\"thirdOctet\":1}]}}", Encoding.UTF8);
             Check(NetworkProfiles.Read(path).DomainName == "corp.example", "domain from the «Домен» field");
