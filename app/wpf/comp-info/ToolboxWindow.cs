@@ -335,7 +335,7 @@ namespace CompInfo.Wpf
                     Description = L.T("Ввод в домен gu.gvardia.mvs со свободным IP-адресом из базы или в закрытую сеть mosi.gvardia.mvs (адрес по DHCP) и вывод в рабочую группу WORKGROUP с возвратом сети на DHCP. Префикс имени меняется вместе с доменом. Если для ввода меняется имя, сначала переименование и перезагрузка, затем ввод. После изменения нужна перезагрузка.") },
                 new Section { Key = "lan", Title = L.T("Настройка сети"), Icon = Glyph.Network, NeedsAdmin = true, Create = () => new LanView(),
                     Description = L.T("IP-адрес, маска, шлюз и DNS проводного адаптера по профилям корпусов из облака, или автоматическая настройка (DHCP).") },
-                new Section { Key = "name", Title = L.T("Имя компьютера"), Icon = Glyph.Tag, NeedsAdmin = true,
+                new Section { Key = "name", Title = L.T("Имя компьютера (hostname)"), NavTitle = L.T("Имя компьютера"), Icon = Glyph.Tag, NeedsAdmin = true,
                     Create = () => new ComputerView(false) { RestartAsAdministrator = window.RestartAsAdministrator },
                     Describe = () =>
                     {

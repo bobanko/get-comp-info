@@ -49,7 +49,14 @@ namespace CompInfo.Wpf
             labels[field] = l;
         }
 
-        public void Rename(UIElement field, string label) { labels[field].Text = label; }
+        // A field with more lines under its first one, this high: the label stays beside the first; a click on it goes to the input.
+        public void LabelFirstLine(UIElement field, double height, UIElement input)
+        {
+            TextBlock l = labels[field];
+            l.VerticalAlignment = VerticalAlignment.Top;
+            l.Margin = new Thickness(0, 4 + (height - 18) / 2, 18, 4);
+            l.MouseLeftButtonDown += delegate { input.Focus(); };
+        }
 
         public void Show(UIElement field, bool visible)
         {

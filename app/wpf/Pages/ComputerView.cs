@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 
 namespace CompInfo.Wpf
@@ -40,9 +41,14 @@ namespace CompInfo.Wpf
         readonly StackPanel domainRow = new StackPanel();
         string accountDomain;   // the domain whose remembered account the account button shows
         readonly CheckBox renameOnLeave = new CheckBox { IsChecked = true };
-        readonly TextBox designation = new TextBox { Width = 170, MaxLength = 64 };
-        readonly TextBox number = new TextBox { Width = 70, MaxLength = 3 };   // in the name for the remote access
-        readonly TextBlock preview = new TextBlock { TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold };
+        // The host name in one line, large: the beginning the program puts itself, then the fields of the ending.
+        readonly StackPanel nameRow = new StackPanel();
+        readonly TextBlock nameStart = new TextBlock { FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 4, 0) },
+            nameDash = new TextBlock { Text = "-", FontWeight = FontWeights.SemiBold, Margin = new Thickness(4, 0, 4, 0) };
+        readonly TextBox designation = new TextBox { Width = 190, MaxLength = 64 };
+        readonly TextBox number = new TextBox { Width = 66, MaxLength = 3, TextAlignment = TextAlignment.Center };   // in the name for the remote access
+        // Under it: what to type, what is wrong, or the name when it is not the text typed (Cyrillic, a whole surname).
+        readonly TextBlock nameNote = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
         // Joining: the address in the domain network.
         // adapter and building narrow with the window (FormGrid.Add with a width); the address and the database rows wrap
         readonly ComboBox lanAdapter = new ComboBox(), office = new ComboBox(), segment = new ComboBox { Width = 100 };
@@ -119,8 +125,20 @@ namespace CompInfo.Wpf
             renameOnLeave.Content = L.T("Сменить префикс на ") + policy.InternetPrefix + L.T(" (интернет)");
             renameOnLeave.Click += delegate { if (!filling) UpdateRows(); };
             designation.TextChanged += delegate { if (!filling) designationEdited = true; UpdatePreview(); };
-            System.Windows.Automation.AutomationProperties.SetName(designation, L.T("Обозначение"));
             number.TextChanged += delegate { if (!filling) numberEdited = true; UpdatePreview(); };
+            System.Windows.Automation.AutomationProperties.SetName(number, L.T("Порядковый номер"));
+            var nameLine = new WrapPanel();
+            foreach (FrameworkElement part in new FrameworkElement[] { nameStart, number, nameDash, designation })
+            {
+                part.SetResourceReference(TextElement.FontFamilyProperty, "MonoFont");
+                part.SetValue(TextElement.FontSizeProperty, 20.0);
+                part.VerticalAlignment = VerticalAlignment.Center;
+                var box = part as TextBox;
+                if (box != null) { box.CharacterCasing = CharacterCasing.Upper; box.FontWeight = FontWeights.SemiBold; box.MinHeight = 38; }
+                nameLine.Children.Add(part);
+            }
+            nameRow.Children.Add(nameLine);
+            nameRow.Children.Add(nameNote);
             number.ToolTip = L.T("Порядковый номер компьютера в части. Предлагается первый свободный по локальной копии базы.");
 
             lanAdapter.SelectionChanged += delegate { if (!filling) AdapterChanged(); };
@@ -155,9 +173,8 @@ namespace CompInfo.Wpf
             form.Add(L.T("Домен"), domainRow);
             form.Add(L.T("Назначение сети"), networkRow);
             form.Add(L.T("Имя"), renameOnLeave);
-            form.Add(L.T("Порядковый номер"), number);
-            form.Add(L.T("Обозначение"), designation);
-            form.Add(L.T("Полное имя"), preview);
+            form.Add(L.T("Имя (hostname)"), nameRow);
+            form.LabelFirstLine(nameRow, 38, designation);
             form.Add(L.T("База"), syncRow);
             form.Add(L.T("Сеть"), profilesNote);
             form.Add(L.T("Адаптер"), lanAdapter, 380);
@@ -460,11 +477,10 @@ namespace CompInfo.Wpf
             form.Show(networkRow, operation == "Rename" || (join && !Closed));
             internet.Visibility = operation == "Rename" && current != null && !current.PartOfDomain ? Visibility.Visible : Visibility.Collapsed;
             form.Show(renameOnLeave, leave);
-            form.Show(number, Remote);
-            form.Rename(designation, Remote ? L.T("Фамилия") : L.T("Обозначение"));
-            System.Windows.Automation.AutomationProperties.SetName(designation, Remote ? L.T("Фамилия") : L.T("Обозначение"));
-            form.Show(designation, named);
-            form.Show(preview, named);
+            number.Visibility = nameDash.Visibility = Remote ? Visibility.Visible : Visibility.Collapsed;
+            designation.Tag = Remote ? L.T("Фамилия") : "";
+            System.Windows.Automation.AutomationProperties.SetName(designation, Remote ? L.T("Фамилия") : L.T("Окончание имени"));
+            form.Show(nameRow, named);
             bool byOffice = join && !Closed;
             form.Show(syncRow, byOffice);
             form.Show(profilesNote, byOffice && profiles.Missing);
@@ -746,7 +762,9 @@ namespace CompInfo.Wpf
 
         string Prefix { get { return operation == "Leave" ? policy.InternetPrefix : Remote ? policy.RemotePrefix : domainNet.IsChecked == true || operation != "Rename" ? policy.DomainPrefix : policy.InternetPrefix; } }
 
-        string FullName { get { return Prefix + "-" + policy.UnitCode + "-" + (Remote ? ComputerNaming.RemoteEnding(number.Text, designation.Text) : ComputerNaming.Designation(designation.Text)); } }
+        string NameStart { get { return Prefix + "-" + policy.UnitCode + "-"; } }
+
+        string FullName { get { return NameStart + (Remote ? ComputerNaming.RemoteEnding(number.Text, designation.Text) : ComputerNaming.Designation(designation.Text)); } }
 
         bool Renames { get { return operation != "Leave" || renameOnLeave.IsChecked == true; } }
 
@@ -763,9 +781,15 @@ namespace CompInfo.Wpf
                 issue = ComputerNaming.Issue(name, Prefix, policy);
                 int n = Remote ? ComputerNaming.RemoteNumber(name, policy) : 0;
                 string sameNumber = n > 0 ? book.Names.Find(x => ComputerNaming.RemoteNumber(x, policy) == n) : null;
-                preview.Text = name + (issue != null ? "   — " + issue : RenamesFirst ? L.T("   — сначала переименование и перезагрузка, затем ввод в домен") : "") +
+                nameStart.Text = NameStart;
+                bool asTyped = name == NameStart + (Remote ? number.Text + "-" : "") + designation.Text;
+                nameNote.Text = (!asTyped ? L.T("Имя будет: ") + name + (issue != null ? "\r\n" + issue : "")
+                    : issue != null ? issue
+                    : Remote ? L.T("Префикс добавляется сам. Введите номер и фамилию: в имя войдут её первые три буквы.")
+                    : L.T("Префикс добавляется сам. Введите только фамилию или отдел, до ") + (15 - NameStart.Length) + L.T(" символов.")) +
+                    (issue == null && RenamesFirst ? L.T("\r\nСначала переименование и перезагрузка, затем ввод в домен.") : "") +
                     (sameNumber != null ? L.T("\r\nВ базе этот номер уже у ") + sameNumber : "");
-                preview.SetResourceReference(TextBlock.ForegroundProperty, issue != null ? "Bad" : sameNumber != null ? "Warn" : "Accent");
+                nameNote.SetResourceReference(TextBlock.ForegroundProperty, issue != null ? "Bad" : sameNumber != null ? "Warn" : asTyped ? "Muted" : "Accent");
             }
             bool hostOk = Host >= hostMin && Host <= hostMax;
             bool networkReady = operation != "Join" || Closed || profiles.Missing || Office == null ||(SelectedAdapter != null && Segment.HasValue && hostOk);
