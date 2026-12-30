@@ -291,12 +291,6 @@ namespace CompInfo
             return null;
         }
 
-        // The main domain does not let a member change its name: the computer leaves under the new name and joins again.
-        public bool RejoinsToRename(string domain)
-        {
-            return !string.IsNullOrEmpty(DomainName) && KnownDomain(domain) == DomainName;
-        }
-
         public bool IsClosed(string domain)
         {
             return !string.IsNullOrEmpty(ClosedDomainName) && KnownDomain(domain) == ClosedDomainName;
@@ -662,7 +656,8 @@ namespace CompInfo
             public AddressInUseException(string message) : base(message) { }
         }
 
-        // The domain refused the account (password, rights, locked…); the message is the reason given by Windows.
+        // The domain refused the account (password, rights, locked…), or a rename in the domain failed for any reason, and nothing
+        // was changed: another account may do. The message is the reason given by Windows.
         public class AccountException : InvalidOperationException
         {
             public AccountException(string message) : base(message) { }
@@ -715,7 +710,7 @@ namespace CompInfo
             // or when a computer for the remote access is made ready for its user
             public List<Adapter> DhcpAdapters = new List<Adapter>();
             public List<Adapter> RemoteDnsAdapters = new List<Adapter>();   // Rename for the remote access: they get ComputerPolicy.RemoteDns
-            public JsonObject JoinAfterRestart;   // Rename or Leave: the first step of a join, its form for after the restart
+            public JsonObject JoinAfterRestart;   // Rename: the first step of a join, its form for after the restart
             public Action<string> Progress = delegate { };
             public readonly List<string> Warnings = new List<string>();
         }
@@ -733,9 +728,7 @@ namespace CompInfo
             if (r.Operation != "Leave" || leaveRename)
             {
                 prefix = p.PrefixOf(r.Name);
-                // leaving only to join again under this name
-                if (r.JoinAfterRestart != null && !p.ForDomain(prefix)) throw new InvalidOperationException(L.T("Для домена требуется префикс доменной сети."));
-                if (r.Operation == "Leave" && r.JoinAfterRestart == null && prefix != p.InternetPrefix) throw new InvalidOperationException(L.T("После вывода из домена нужно имя с префиксом интернет-сети."));
+                if (r.Operation == "Leave" && prefix != p.InternetPrefix) throw new InvalidOperationException(L.T("После вывода из домена нужно имя с префиксом интернет-сети."));
                 string issue = ComputerNaming.Issue(r.Name, prefix, p);
                 if (issue != null) throw new InvalidOperationException(issue);
             }
@@ -752,8 +745,6 @@ namespace CompInfo
                 SetRemoteNetwork(r, p);
                 return false;
             }
-            if (r.Operation == "Rename" && state.PartOfDomain && p.RejoinsToRename(state.Domain))
-                throw new InvalidOperationException(L.T("В этом домене имя не меняется: компьютер нужно вывести из домена с новым именем и ввести снова."));
             if (r.Operation == "Join")
             {
                 if (state.PartOfDomain) throw new InvalidOperationException(L.T("Компьютер уже состоит в домене."));
@@ -808,14 +799,17 @@ namespace CompInfo
             if (!needsDomain) PowerShell.Run(s.ToString(), null, false);
             else
                 try { RunWithAccount(s.ToString(), new[] { r.DomainUser, r.DomainPassword }); }
-                catch (AccountException e)
+                catch (InvalidOperationException e)
                 {
+                    // A rename in the domain fails with various errors that another account gets past, so any of them counts.
+                    if (!(e is AccountException) && r.Operation != "Rename") throw;
                     // Nothing was changed: no restart is needed, the command can be repeated at once with another account.
                     ComputerState after = ComputerState.Read();
                     if (after.Name != state.Name || after.PartOfDomain != state.PartOfDomain || after.PendingName != null || after.PendingDomain)
                         throw new InvalidOperationException(e.Message);
                     ClearReceipt();
-                    throw;
+                    if (e is AccountException) throw;
+                    throw new AccountException(e.Message.TrimEnd('.', ' ', '\r', '\n'));
                 }
             KeepJoinPlan(r);
             if (r.Operation == "Rename") SetRemoteNetwork(r, p);   // last: the rename needs the domain, and so the local network
