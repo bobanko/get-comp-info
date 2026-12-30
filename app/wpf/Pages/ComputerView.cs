@@ -29,8 +29,8 @@ namespace CompInfo.Wpf
         readonly StackPanel stateActions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
         readonly StackPanel editor = new StackPanel { Visibility = Visibility.Collapsed };
         readonly FormGrid form = new FormGrid();
-        readonly RadioButton internet = new RadioButton { Margin = new Thickness(0, 0, 18, 0) }, domainNet = new RadioButton { Margin = new Thickness(0, 0, 18, 0) }, remoteNet = new RadioButton();
-        readonly WrapPanel networkRow = new WrapPanel();
+        readonly RadioButton internet = new RadioButton { Margin = new Thickness(0, 0, 0, 4) }, domainNet = new RadioButton { Margin = new Thickness(0, 0, 0, 4) }, remoteNet = new RadioButton();
+        readonly StackPanel networkRow = new StackPanel();   // a column: in a row they moved when the labels got wider
         // The remote access: what happens to the network (LoadRemote), or what to do next when joining.
         readonly TextBlock remoteNote = new TextBlock { TextWrapping = TextWrapping.Wrap };
         List<Adapter> wifiToSet = new List<Adapter>();   // without the DNS servers of the policy
@@ -186,6 +186,7 @@ namespace CompInfo.Wpf
             form.Add(L.T("Сеть"), dhcpOnJoin);
             form.Add(L.T("Удалённый доступ"), remoteNote);
             form.Add(L.T("Доменная учётная запись"), domainAccount);
+            form.ReserveLabel(L.T("Доменная учётная запись"));   // the widest one
             editor.Children.Add(form);
 
             apply.SetResourceReference(StyleProperty, "AccentButton");

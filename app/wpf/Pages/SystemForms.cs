@@ -49,6 +49,12 @@ namespace CompInfo.Wpf
             labels[field] = l;
         }
 
+        // Room for this label even while its row is hidden: the fields do not move aside when the row appears.
+        public void ReserveLabel(string label)
+        {
+            Children.Add(new TextBlock { Text = label, Height = 0, Visibility = Visibility.Hidden, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 18, 0) });
+        }
+
         // A field with more lines under its first one, this high: the label stays beside the first; a click on it goes to the input.
         public void LabelFirstLine(UIElement field, double height, UIElement input)
         {
