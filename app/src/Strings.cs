@@ -643,7 +643,7 @@ namespace CompInfo
             "Связь с доменом сейчас не подтверждена, для удалённого компьютера без VPN это нормально: ", "Зв'язок із доменом зараз не підтверджено, для віддаленого комп'ютера без VPN це нормально: ", "The domain does not answer now, which is normal for a remote computer without VPN: ",
             "DNS WiFi уже настроены: ", "DNS WiFi вже налаштовано: ", "WiFi DNS is already set: ",
             " — интернет", " — інтернет", " — internet",
-            " — локальная доменная сеть", " — локальна доменна мережа", " — local domain network",
+            " — локальная доменная сеть GU", " — локальна доменна мережа GU", " — local domain network GU",
             ".\\имя", ".\\ім'я", ".\\name",
             "имя или ДОМЕН\\имя", "ім'я або ДОМЕН\\ім'я", "name or DOMAIN\\name",
             "Назначение сети", "Призначення мережі", "Network purpose",

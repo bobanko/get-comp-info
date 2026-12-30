@@ -98,7 +98,7 @@ namespace CompInfo.Wpf
             page.Children.Add(status);
 
             internet.Content = policy.InternetPrefix + L.T(" — интернет");
-            domainNet.Content = policy.DomainPrefix + L.T(" — локальная доменная сеть");
+            domainNet.Content = policy.DomainPrefix + L.T(" — локальная доменная сеть GU");
             remoteNet.Content = policy.RemotePrefix + L.T(" — удалённый доступ к СЕД/MIA");
             string group = Guid.NewGuid().ToString("N");
             foreach (RadioButton r in new[] { internet, domainNet, remoteNet })
