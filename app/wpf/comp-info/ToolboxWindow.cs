@@ -42,8 +42,13 @@ namespace CompInfo.Wpf
 
         readonly List<Section> sections;
         readonly Dictionary<Section, Button> items = new Dictionary<Section, Button>();
-        readonly TextBlock title = new TextBlock { FontSize = 20, FontWeight = FontWeights.SemiBold };
-        readonly TextBlock description = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(1, 2, 0, 12) };
+        readonly TextBlock titleIcon = Glyph.Block("", 20, "Accent");
+        readonly TextBlock title = new TextBlock { FontSize = 20, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        // The description of the section: in a flyout of the info icon beside the title.
+        readonly TextBlock description = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        readonly Button help = new Button { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 2, 0, 0) };
+        readonly System.Windows.Controls.Primitives.Popup helpFlyout = new System.Windows.Controls.Primitives.Popup
+        { StaysOpen = false, AllowsTransparency = true, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom, HorizontalOffset = -8 };
         readonly ContentControl host = new ContentControl { Focusable = false };
         Section current;
         TextBlock syncBadge;
@@ -94,21 +99,19 @@ namespace CompInfo.Wpf
                 (s.Bottom ? bottom : top).Children.Add(item);
             }
 
-            // Right: the title and description of the section, the section itself.
+            // Right: the icon and title of the section with its description behind the info icon, the section itself.
             var right = new DockPanel { Margin = new Thickness(20, 14, 18, 14) };
             Grid.SetColumn(right, 1);
             System.Windows.Automation.AutomationProperties.SetAutomationId(title, "SectionTitle");
-            DockPanel.SetDock(title, Dock.Top);
-            DockPanel.SetDock(description, Dock.Top);
-            description.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            var heading = Heading();
+            DockPanel.SetDock(heading, Dock.Top);
             DockPanel.SetDock(offer, Dock.Top);
             offer.Actions = OfferButtons();
             DockPanel.SetDock(wifiBar, Dock.Top);
             wifiBar.Actions = WifiButtons();
             right.Children.Add(wifiBar);
             right.Children.Add(offer);
-            right.Children.Add(title);
-            right.Children.Add(description);
+            right.Children.Add(heading);
             right.Children.Add(host);
             root.Children.Add(right);
 
@@ -142,6 +145,41 @@ namespace CompInfo.Wpf
                             collect.StartInBackground();
                     }), System.Windows.Threading.DispatcherPriority.Background);
             };
+        }
+
+        FrameworkElement Heading()
+        {
+            titleIcon.Margin = new Thickness(1, 2, 10, 0);
+            help.SetResourceReference(StyleProperty, "Link");
+            help.Padding = new Thickness(6);
+            help.Content = Glyph.Block(Glyph.Info, 16, "Muted");
+            help.ToolTip = L.T("О разделе");
+            System.Windows.Automation.AutomationProperties.SetName(help, L.T("О разделе"));
+            var box = new Border { Child = description, MaxWidth = 480, Padding = new Thickness(14, 10, 14, 12) };
+            box.SetResourceReference(StyleProperty, "Flyout");
+            box.Padding = new Thickness(14, 10, 14, 12);
+            helpFlyout.Child = box;
+            helpFlyout.PlacementTarget = help;
+            // a click on the icon closes the open flyout before the button gets it: then it must not open again
+            bool wasOpen = false;
+            int closedAt = Environment.TickCount - 1000;
+            helpFlyout.Closed += delegate { closedAt = Environment.TickCount; };
+            help.PreviewMouseLeftButtonDown += delegate { wasOpen = helpFlyout.IsOpen || Environment.TickCount - closedAt < 150; };
+            help.Click += delegate { helpFlyout.IsOpen = !wasOpen && !helpFlyout.IsOpen; wasOpen = false; };
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
+            row.Children.Add(titleIcon);
+            row.Children.Add(title);
+            row.Children.Add(help);
+            row.Children.Add(helpFlyout);
+            return row;
+        }
+
+        // Development aid: the description of the open section, for a screenshot.
+        public FrameworkElement ShowHelp()
+        {
+            helpFlyout.IsOpen = true;
+            helpFlyout.Child.UpdateLayout();
+            return (FrameworkElement)helpFlyout.Child;
         }
 
         // A synchronization ended: the sections that show the database read it again.
@@ -342,8 +380,12 @@ namespace CompInfo.Wpf
                 if (current != null && current.Page != null && !current.Page.CanLeave()) return;
                 current = s;
                 host.Content = s.View;
+                titleIcon.Text = s.Icon;
+                titleIcon.SetResourceReference(TextBlock.ForegroundProperty, s.IconKey ?? "Accent");
                 title.Text = s.Title;
+                helpFlyout.IsOpen = false;
                 description.Text = s.Describe == null ? s.Description : s.Describe();
+                System.Windows.Automation.AutomationProperties.SetHelpText(help, description.Text);
                 foreach (KeyValuePair<Section, Button> pair in items) Mark(pair.Key, pair.Value, pair.Key == s);
                 ShowOffer();
                 if (s.Key == "domain" || s.Key == "lan" || s.Key == "database") AutoSync.DataNeeded();
@@ -362,6 +404,7 @@ namespace CompInfo.Wpf
         {
             Key key = e.Key == Key.System ? e.SystemKey : e.Key;
             ModifierKeys mods = Keyboard.Modifiers;
+            if (key == Key.Escape && helpFlyout.IsOpen) { helpFlyout.IsOpen = false; e.Handled = true; return; }
             if (mods == ModifierKeys.Control && key >= Key.D0 && key <= Key.D9)
             {
                 int n = key - Key.D0;

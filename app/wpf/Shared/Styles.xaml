@@ -692,6 +692,10 @@
                     <Setter Property="Background" Value="{DynamicResource GoodBack}" />
                     <Setter Property="TextElement.Foreground" Value="{DynamicResource Good}" />
                 </Trigger>
+                <Trigger Property="Tag" Value="Info">
+                    <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource Accent}" />
+                </Trigger>
                 <Trigger Property="Tag" Value="Warn">
                     <Setter Property="Background" Value="{DynamicResource WarnBack}" />
                     <Setter Property="TextElement.Foreground" Value="{DynamicResource Warn}" />

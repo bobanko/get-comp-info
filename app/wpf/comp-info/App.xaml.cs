@@ -87,6 +87,8 @@ namespace CompInfo.Wpf
                 try
                 {
                     StandaloneStart.Save(w, file);
+                    // the description behind the info icon (file-help.png)
+                    StandaloneStart.Save(w.ShowHelp(), System.IO.Path.ChangeExtension(file, null) + "-help.png");
                     // the search also gives its table with made-up files (file-table.png)
                     var search = w.Find(page) == null ? null : w.Find(page).View as SearchView;
                     if (search != null)

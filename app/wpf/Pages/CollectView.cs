@@ -21,9 +21,9 @@ namespace CompInfo.Wpf
         // «Синхронизировать»: the window opens the synchronization and starts it.
         public Action SyncRequested;
 
-        // Order of the values; the last ones are technical identifiers, shown in grey.
-        static readonly string[] ListedFields = { "hostname", "ip", "mac", "username", "partOfDomain", "domain", "windows", "computer", "serial", "computerId", "windowsMachineGuid" };
-        static readonly string[] TechnicalFields = { "computerId", "windowsMachineGuid" };
+        // Order of the values; the last ones are of little interest, shown in grey. partOfDomain is a mark on the line of the domain.
+        static readonly string[] ListedFields = { "hostname", "ip", "mac", "domain", "windows", "computer", "serial", "username", "computerId", "windowsMachineGuid" };
+        static readonly string[] MinorFields = { "username", "computerId", "windowsMachineGuid" };
 
         readonly ProgressBar progress = new ProgressBar { IsIndeterminate = true, Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed };
         readonly StatusLine state = new StatusLine { Margin = new Thickness(0, 0, 0, 10) };
@@ -325,8 +325,8 @@ namespace CompInfo.Wpf
             }
             var listed = new List<Collection.Field>();
             foreach (string name in ListedFields) if (fields.ContainsKey(name)) listed.Add(fields[name]);
-            bool anyChange = false;
-            foreach (Collection.Field f in listed) if (before != null && f.Changed) anyChange = true;
+            Func<Collection.Field, bool> isChanged = f => before != null && (f.Changed || (f.Name == "domain" && fields["partOfDomain"].Changed));
+            bool anyChange = listed.Exists(f => isChanged(f));
             values.Children.Clear();
             values.RowDefinitions.Clear();
             values.ColumnDefinitions.Clear();
@@ -336,8 +336,8 @@ namespace CompInfo.Wpf
             for (int i = 0; i < listed.Count; i++)
             {
                 Collection.Field f = listed[i];
-                bool changed = before != null && f.Changed;
-                bool technical = Array.IndexOf(TechnicalFields, f.Name) >= 0;
+                bool changed = isChanged(f);
+                bool minor = Array.IndexOf(MinorFields, f.Name) >= 0;
                 values.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 var line = new Border { BorderThickness = new Thickness(0, 0, 0, i < listed.Count - 1 ? 1 : 0) };
                 line.SetResourceReference(Border.BorderBrushProperty, "Divider");
@@ -346,13 +346,41 @@ namespace CompInfo.Wpf
                 Grid.SetColumnSpan(line, 3);
                 values.Children.Add(line);
                 AddCell(f.Label, i, 0, "Muted");
-                AddCell(Shown(f.Current), i, 1, string.IsNullOrEmpty(f.Current) || technical ? "Muted" : null);
-                if (changed) AddCell(L.T("было: ") + Shown(f.Previous), i, 2, "Muted");
+                TextBox value = AddCell(Shown(f.Current), i, 1, string.IsNullOrEmpty(f.Current) || minor ? "Muted" : null);
+                string previous = Shown(f.Previous);
+                if (f.Name == "domain")
+                {
+                    AddMembership(value, current["partOfDomain"]);
+                    string was = Membership(before == null ? null : before["partOfDomain"]);
+                    if (was != null) previous += " (" + was + ")";
+                }
+                if (changed) AddCell(L.T("было: ") + previous, i, 2, "Muted");
             }
             ShowStorage();
         }
 
-        void AddCell(string text, int row, int column, string brushKey)
+        static string Membership(object partOfDomain)
+        {
+            return partOfDomain is bool ? ((bool)partOfDomain ? L.T("в домене") : L.T("рабочая группа")) : null;
+        }
+
+        // The coloured mark after the name of the domain or workgroup.
+        void AddMembership(TextBox value, object partOfDomain)
+        {
+            string text = Membership(partOfDomain);
+            if (text == null) return;
+            values.Children.Remove(value);
+            var pill = new Border { Child = new TextBlock { Text = text }, Tag = (bool)partOfDomain ? "Good" : "Info", Margin = new Thickness(0, 4, 10, 4) };
+            pill.SetResourceReference(StyleProperty, "Pill");
+            var cell = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetRow(cell, Grid.GetRow(value));
+            Grid.SetColumn(cell, Grid.GetColumn(value));
+            cell.Children.Add(value);
+            cell.Children.Add(pill);
+            values.Children.Add(cell);
+        }
+
+        TextBox AddCell(string text, int row, int column, string brushKey)
         {
             // selectable, so a value can be copied
             var t = new TextBox { Text = text, IsReadOnly = true, IsTabStop = false, TextWrapping = TextWrapping.Wrap,
@@ -362,6 +390,7 @@ namespace CompInfo.Wpf
             Grid.SetRow(t, row);
             Grid.SetColumn(t, column);
             values.Children.Add(t);
+            return t;
         }
 
         // The line of the database next to the program: when the record was saved.

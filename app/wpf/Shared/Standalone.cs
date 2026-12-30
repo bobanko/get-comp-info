@@ -319,8 +319,12 @@ namespace CompInfo.Wpf
         // The client area of the window in its real pixels (the title bar is drawn by Windows and is not in the picture).
         public static void Save(Window w, string file)
         {
-            var content = (FrameworkElement)VisualTreeHelper.GetChild(w, 0);
-            DpiScale dpi = VisualTreeHelper.GetDpi(w);
+            Save((FrameworkElement)VisualTreeHelper.GetChild(w, 0), file);
+        }
+
+        public static void Save(FrameworkElement content, string file)
+        {
+            DpiScale dpi = VisualTreeHelper.GetDpi(content);
             var bitmap = new RenderTargetBitmap((int)Math.Ceiling(content.ActualWidth * dpi.DpiScaleX),
                 (int)Math.Ceiling(content.ActualHeight * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
             bitmap.Render(content);
