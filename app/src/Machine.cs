@@ -100,6 +100,20 @@ namespace CompInfo
             return result;
         }
 
+        // The connected adapter whose MAC address goes into the record: a physical one, a virtual one (VPN) only when there is
+        // no other; null when nothing is connected.
+        public static Adapter Main(IEnumerable<Adapter> adapters)
+        {
+            Adapter fallback = null;
+            foreach (Adapter a in adapters)
+            {
+                if (a.Status != "Up" || string.IsNullOrEmpty(a.Mac)) continue;
+                if (a.Hardware) return a;
+                if (fallback == null) fallback = a;
+            }
+            return fallback;
+        }
+
         static string StatusOf(Dictionary<string, object> row)
         {
             switch (Wmi.Num(row, "InterfaceOperationalStatus"))
@@ -159,11 +173,8 @@ namespace CompInfo
             s.EsetInstalled = CheckEset();
             s.InstallationId = Identity.WindowsInstallationId();
             s.Ip = MainIpAddress();
-            s.Mac = null;
-            foreach (Adapter a in Adapter.List())
-            {
-                if (a.Status == "Up" && a.Mac.Length > 0) { s.Mac = a.Mac; s.MacAdapter = a; break; }
-            }
+            s.MacAdapter = Adapter.Main(Adapter.List());
+            s.Mac = s.MacAdapter == null ? null : s.MacAdapter.Mac;
             // The user signed in at the computer, not the account of this process: a copy started with
             // administrator rights may run as the administrator from the UAC window. Remote sessions have none.
             string sessionUser = Wmi.Str(cs, "UserName") ?? "";

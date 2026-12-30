@@ -259,6 +259,9 @@ namespace CompInfo
             Check(ValueMark.Name("IF-042-PET", null, null, new ComputerPolicy()).Kind == "Good" && ValueMark.Name("", false, null, new ComputerPolicy()) == null, "mark of a name without the membership");
             Check(ValueMark.Mac(new Adapter { Wifi = true, Hardware = true }).Text == "WiFi" && ValueMark.Mac(new Adapter { Wired = true, Hardware = true }).Text == L.T("кабель") &&
                 ValueMark.Mac(new Adapter { Wired = true }).Kind == "Muted" && ValueMark.Mac(null) == null, "mark of the adapter");
+            Adapter vpn = new Adapter { Status = "Up", Mac = "00-FF-00-00-00-01", Wired = true }, card = new Adapter { Status = "Up", Mac = "40-D1-00-00-00-02", Hardware = true, Wired = true },
+                off = new Adapter { Status = "Disabled", Mac = "40-D1-00-00-00-03", Hardware = true };
+            Check(Adapter.Main(new[] { vpn, off, card }) == card && Adapter.Main(new[] { off, vpn }) == vpn && Adapter.Main(new[] { off }) == null, "the MAC address of a physical adapter first");
             Check(ValueMark.Edition("Майкрософт Windows 11 Домашняя") != null && ValueMark.Edition("Майкрософт Windows 11 Home") != null && ValueMark.Edition("Microsoft Windows 11 Pro") == null, "mark of a Home edition");
             Func<string, string> windows = c => { ValueMark v = ValueMark.Windows(c); return v == null ? null : v.Kind; };
             Check(windows("Майкрософт Windows 11 Pro") == "Good" && windows("Microsoft Windows 10 Pro") == "Warn" && windows("Microsoft Windows 8.1 Pro") == "Bad" &&
