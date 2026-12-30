@@ -78,6 +78,30 @@ namespace CompInfo.Wpf
         }
     }
 
+    public static class Marks
+    {
+        // A value with coloured marks after it, in the place of the value in its grid.
+        public static void Add(Grid grid, TextBox value, List<ValueMark> marks)
+        {
+            if (marks.Count == 0) return;
+            grid.Children.Remove(value);
+            var cell = new WrapPanel { VerticalAlignment = value.VerticalAlignment };
+            Grid.SetRow(cell, Grid.GetRow(value));
+            Grid.SetColumn(cell, Grid.GetColumn(value));
+            Thickness m = value.Margin;
+            value.Margin = new Thickness(m.Left, m.Top, 10, m.Bottom);
+            value.VerticalAlignment = VerticalAlignment.Center;
+            cell.Children.Add(value);
+            foreach (ValueMark mark in marks)
+            {
+                var pill = new Border { Child = new TextBlock { Text = mark.Text }, Tag = mark.Kind, ToolTip = mark.Tip, Margin = new Thickness(0, 2, 8, 2) };
+                pill.SetResourceReference(FrameworkElement.StyleProperty, "Pill");
+                cell.Children.Add(pill);
+            }
+            grid.Children.Add(cell);
+        }
+    }
+
     public static class AdminGlyph
     {
         // A button of a system change (AdminPrimary of Ui.cs): the shield — Windows will ask for administrator rights;

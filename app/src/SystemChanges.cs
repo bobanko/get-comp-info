@@ -308,6 +308,19 @@ namespace CompInfo
 
         static ValueMark Of(string kind, string text, string tip) { return new ValueMark { Kind = kind, Text = text, Tip = tip }; }
 
+        // The marks of a field of a record: the same on «Сбор информации» and in the card of the database.
+        public static List<ValueMark> ForField(JsonObject record, string field, NetworkProfiles profiles, ComputerPolicy p)
+        {
+            List<ValueMark> marks = new List<ValueMark>();
+            string value = record.Text(field);
+            if (field == "domain") marks.Add(Membership(record["partOfDomain"]));
+            if (field == "hostname") marks.Add(Name(value, record["partOfDomain"], record.Text("domain"), p));
+            if (field == "ip") marks.Add(Address(value, profiles, p));
+            if (field == "windows") { marks.Add(Windows(value)); marks.Add(Edition(value)); }
+            marks.RemoveAll(delegate (ValueMark m) { return m == null; });
+            return marks;
+        }
+
         public static ValueMark Membership(object partOfDomain)
         {
             return !(partOfDomain is bool) ? null : (bool)partOfDomain ? Of("Good", L.T("в домене"), null) : Of("Info", L.T("рабочая группа"), null);

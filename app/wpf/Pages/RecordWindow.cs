@@ -14,6 +14,8 @@ namespace CompInfo.Wpf
         readonly List<RecordFile> records;
         readonly CloudState cloud;
         readonly Grid fields = new Grid();
+        readonly NetworkProfiles profiles = NetworkProfiles.Read(AppPaths.File("network-profiles.json"));
+        readonly ComputerPolicy policy = ComputerPolicy.Load();
         readonly TextBox comment = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 72, MaxLength = 500,
             VerticalContentAlignment = VerticalAlignment.Top, Padding = new Thickness(10, 6, 10, 6), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         readonly Button saveComment = new Button(), previous = new Button(), next = new Button();
@@ -113,7 +115,8 @@ namespace CompInfo.Wpf
             foreach (string[] f in DeviceList.CardFields)
             {
                 known.Add(f[0]);
-                AddField(f[1], DeviceList.CardValue(d, f[0]));
+                if (f[0] == "partOfDomain") continue;   // a mark on the line of the domain
+                Marks.Add(fields, AddField(f[1], DeviceList.CardValue(d, f[0])), ValueMark.ForField(d, f[0], profiles, policy));
             }
             known.Add("comment");
             // Fields this version does not know are shown too, so nothing is hidden.
@@ -131,7 +134,7 @@ namespace CompInfo.Wpf
         }
 
         // A label and a read-only value that can be selected and copied.
-        void AddField(string label, string value)
+        TextBox AddField(string label, string value)
         {
             int row = fields.RowDefinitions.Count;
             fields.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -146,6 +149,7 @@ namespace CompInfo.Wpf
             Grid.SetRow(v, row);
             Grid.SetColumn(v, 1);
             fields.Children.Add(v);
+            return v;
         }
 
         void SaveComment()

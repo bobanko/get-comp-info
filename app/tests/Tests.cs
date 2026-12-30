@@ -259,6 +259,10 @@ namespace CompInfo
             Check(ValueMark.Name("IF-042-PET", null, null, new ComputerPolicy()).Kind == "Good" && ValueMark.Name("", false, null, new ComputerPolicy()) == null, "mark of a name without the membership");
             Check(ValueMark.Mac(new Adapter { Wifi = true, Hardware = true }).Text == "WiFi" && ValueMark.Mac(new Adapter { Wired = true, Hardware = true }).Text == L.T("кабель") &&
                 ValueMark.Mac(new Adapter { Wired = true }).Kind == "Muted" && ValueMark.Mac(null) == null, "mark of the adapter");
+            JsonObject home = Json.ParseObject("{\"hostname\":\"DESKTOP-26ABC\",\"ip\":\"10.100.22.5\",\"windows\":\"Microsoft Windows 10 Home\",\"partOfDomain\":false,\"domain\":\"WORKGROUP\",\"mac\":\"40-D1-00-00-00-02\"}");
+            Func<string, int> count = f => ValueMark.ForField(home, f, p, new ComputerPolicy()).Count;
+            Check(count("windows") == 2 && count("hostname") == 1 && count("ip") == 1 && count("domain") == 1 && count("mac") == 0 && count("serial") == 0, "marks of the fields of a record");
+            Check(ValueMark.ForField(Json.ParseObject("{\"hostname\":\"\"}"), "domain", p, new ComputerPolicy()).Count == 0, "no marks in an old record");
             Adapter vpn = new Adapter { Status = "Up", Mac = "00-FF-00-00-00-01", Wired = true }, card = new Adapter { Status = "Up", Mac = "40-D1-00-00-00-02", Hardware = true, Wired = true },
                 off = new Adapter { Status = "Disabled", Mac = "40-D1-00-00-00-03", Hardware = true };
             Check(Adapter.Main(new[] { vpn, off, card }) == card && Adapter.Main(new[] { off, vpn }) == vpn && Adapter.Main(new[] { off }) == null, "the MAC address of a physical adapter first");
