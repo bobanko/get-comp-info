@@ -243,13 +243,23 @@ namespace CompInfo
             Check(!p.Match("10.112.171.129", out office, out segment, out host) && office == null, "the gateway is not a computer address");
             Check(!p.Match("10.112.171.100", out office, out segment, out host) && !p.Match("192.168.1.10", out office, out segment, out host) &&
                 !p.Match("", out office, out segment, out host) && !p.Match("fe80::1", out office, out segment, out host), "foreign addresses leave the form as it is");
-            Func<string, string> mark = a => { ValueMark v = ValueMark.Address(a, p); return v == null ? null : v.Kind + ":" + v.Text; };
+            Func<string, string> mark = a => { ValueMark v = ValueMark.Address(a, p, new ComputerPolicy()); return v == null ? null : v.Kind + ":" + v.Text; };
             Check(mark("10.112.171.200") == "Good:Штаб" && mark("10.113.5.20") == "Good:Склад", "mark of an office address: " + mark("10.112.171.200"));
             string router = "Info:" + L.T("за роутером (NAT)");
             Check(mark("192.168.1.10") == router && mark("172.16.0.5") == router && mark("172.32.0.5") == "Warn:" + L.T("внешний адрес"), "mark of an address behind a router");
-            Check(mark("10.100.22.5") == "Muted:" + L.T("неизвестная сеть") && ValueMark.Address("10.100.22.5", new NetworkProfiles()) == null, "mark of an unknown internal network");
+            Check(mark("10.193.104.5") == "Muted:" + L.T("неизвестная сеть") && ValueMark.Address("10.193.104.5", new NetworkProfiles(), new ComputerPolicy()) == null, "mark of an unknown internal network");
+            Check(mark("10.100.22.5") == "Info:" + L.T("провайдер ОКП"), "mark of the provider");
             Check(mark("100.92.1.1") == "Muted:" + L.T("VPN или NAT провайдера") && mark("100.128.1.1") == "Warn:" + L.T("внешний адрес"), "mark of a provider address");
             Check(mark("") == null && mark(null) == null && mark("169.254.1.1") == null && mark("fe80::1") == null, "no mark without an address");
+            Func<string, bool, string, string> named = (n, member, d) => { ValueMark v = ValueMark.Name(n, member, d, new ComputerPolicy()); return v.Kind + ":" + v.Text; };
+            Check(named("FR-042-TOC3", true, "gu.gvardia.mvs") == "Good:" + L.T("сеть GU") && named("fr-042-toc3", true, "MOSI.gvardia.mvs") == "Good:" + L.T("закрытая сеть") &&
+                named("EIF-042-006-PET", true, "gu.gvardia.mvs") == "Good:" + L.T("удалённый доступ") && named("IF-042-PET", false, "WORKGROUP") == "Good:" + L.T("интернет"), "mark of a right name");
+            Check(named("FR-042-TOC3", false, "WORKGROUP") == "Warn:FR" + L.T(", но не в домене") && named("IF-042-PET", true, "gu.gvardia.mvs") == "Warn:IF" + L.T(", но в домене"), "mark of a name that does not fit the domain");
+            Check(named("DESKTOP-26ABC", false, "WORKGROUP") == "Warn:" + L.T("не по правилам") && named("ENH-042-PETR", true, "gu.gvardia.mvs") == "Warn:" + L.T("не по правилам"), "mark of a wrong name");
+            Check(ValueMark.Name("IF-042-PET", null, null, new ComputerPolicy()).Kind == "Good" && ValueMark.Name("", false, null, new ComputerPolicy()) == null, "mark of a name without the membership");
+            Check(ValueMark.Mac(new Adapter { Wifi = true, Hardware = true }).Text == "WiFi" && ValueMark.Mac(new Adapter { Wired = true, Hardware = true }).Text == L.T("кабель") &&
+                ValueMark.Mac(new Adapter { Wired = true }).Kind == "Muted" && ValueMark.Mac(null) == null, "mark of the adapter");
+            Check(ValueMark.Edition("Майкрософт Windows 11 Домашняя") != null && ValueMark.Edition("Майкрософт Windows 11 Home") != null && ValueMark.Edition("Microsoft Windows 11 Pro") == null, "mark of a Home edition");
             Func<string, string> windows = c => { ValueMark v = ValueMark.Windows(c); return v == null ? null : v.Kind; };
             Check(windows("Майкрософт Windows 11 Pro") == "Good" && windows("Microsoft Windows 10 Pro") == "Warn" && windows("Microsoft Windows 8.1 Pro") == "Bad" &&
                 windows("Microsoft Windows 10 Enterprise LTSC") == null && windows("Microsoft Windows Server 2019 Standard") == null && windows(null) == null, "mark of the Windows version");

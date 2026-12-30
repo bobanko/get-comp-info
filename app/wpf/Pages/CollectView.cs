@@ -325,6 +325,7 @@ namespace CompInfo.Wpf
             }
             var listed = new List<Collection.Field>();
             foreach (string name in ListedFields) if (fields.ContainsKey(name)) listed.Add(fields[name]);
+            ComputerPolicy policy = ComputerPolicy.Load();
             Func<Collection.Field, bool> isChanged = f => before != null && (f.Changed || (f.Name == "domain" && fields["partOfDomain"].Changed));
             bool anyChange = listed.Exists(f => isChanged(f));
             values.Children.Clear();
@@ -348,11 +349,13 @@ namespace CompInfo.Wpf
                 AddCell(f.Label, i, 0, "Muted");
                 TextBox value = AddCell(Shown(f.Current), i, 1, string.IsNullOrEmpty(f.Current) || minor ? "Muted" : null);
                 string previous = Shown(f.Previous);
-                if (f.Name == "windows") AddMark(value, ValueMark.Windows(f.Current));
-                if (f.Name == "ip") AddMark(value, ValueMark.Address(f.Current, NetworkProfiles.Read(AppPaths.File("network-profiles.json"))));
+                if (f.Name == "hostname") AddMarks(value, ValueMark.Name(f.Current, current["partOfDomain"], current.Text("domain"), policy));
+                if (f.Name == "ip") AddMarks(value, ValueMark.Address(f.Current, NetworkProfiles.Read(AppPaths.File("network-profiles.json")), policy));
+                if (f.Name == "mac") AddMarks(value, ValueMark.Mac(c.Snapshot.MacAdapter));
+                if (f.Name == "windows") AddMarks(value, ValueMark.Windows(f.Current), ValueMark.Edition(f.Current));
                 if (f.Name == "domain")
                 {
-                    AddMark(value, ValueMark.Membership(current["partOfDomain"]));
+                    AddMarks(value, ValueMark.Membership(current["partOfDomain"]));
                     ValueMark was = ValueMark.Membership(before == null ? null : before["partOfDomain"]);
                     if (was != null) previous += " (" + was.Text + ")";
                 }
@@ -361,18 +364,22 @@ namespace CompInfo.Wpf
             ShowStorage();
         }
 
-        // The coloured mark after a value; null: none.
-        void AddMark(TextBox value, ValueMark mark)
+        // The coloured marks after a value; null: none.
+        void AddMarks(TextBox value, params ValueMark[] marks)
         {
-            if (mark == null) return;
+            if (Array.TrueForAll(marks, m => m == null)) return;
             values.Children.Remove(value);
-            var pill = new Border { Child = new TextBlock { Text = mark.Text }, Tag = mark.Kind, ToolTip = mark.Tip, Margin = new Thickness(0, 4, 10, 4) };
-            pill.SetResourceReference(StyleProperty, "Pill");
             var cell = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
             Grid.SetRow(cell, Grid.GetRow(value));
             Grid.SetColumn(cell, Grid.GetColumn(value));
             cell.Children.Add(value);
-            cell.Children.Add(pill);
+            foreach (ValueMark mark in marks)
+            {
+                if (mark == null) continue;
+                var pill = new Border { Child = new TextBlock { Text = mark.Text }, Tag = mark.Kind, ToolTip = mark.Tip, Margin = new Thickness(0, 4, 8, 4) };
+                pill.SetResourceReference(StyleProperty, "Pill");
+                cell.Children.Add(pill);
+            }
             values.Children.Add(cell);
         }
 

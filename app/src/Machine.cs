@@ -139,6 +139,7 @@ namespace CompInfo
         public string Hostname, Serial, SmbiosUuid, Manufacturer, Model, Windows, Domain, Ip, Mac, Username, InstallationId;
         public bool PartOfDomain;
         public bool? EsetInstalled;
+        public Adapter MacAdapter;   // the adapter of Mac; only shown, not in the record
 
         public static ComputerSnapshot Collect()
         {
@@ -161,7 +162,7 @@ namespace CompInfo
             s.Mac = null;
             foreach (Adapter a in Adapter.List())
             {
-                if (a.Status == "Up" && a.Mac.Length > 0) { s.Mac = a.Mac; break; }
+                if (a.Status == "Up" && a.Mac.Length > 0) { s.Mac = a.Mac; s.MacAdapter = a; break; }
             }
             // The user signed in at the computer, not the account of this process: a copy started with
             // administrator rights may run as the administrator from the UAC window. Remote sessions have none.

@@ -183,51 +183,6 @@ namespace CompInfo
         }
     }
 
-    // A short coloured mark after a value of the record: what the value means.
-    public class ValueMark
-    {
-        public string Text, Tip;
-        public string Kind;   // Good, Info, Warn, Bad or Muted: the Tag of the style Pill
-
-        static ValueMark Of(string kind, string text, string tip) { return new ValueMark { Kind = kind, Text = text, Tip = tip }; }
-
-        public static ValueMark Membership(object partOfDomain)
-        {
-            return !(partOfDomain is bool) ? null : (bool)partOfDomain ? Of("Good", L.T("в домене"), null) : Of("Info", L.T("рабочая группа"), null);
-        }
-
-        // By the name of the system: «Microsoft Windows 11 Pro». Null for servers and what is not recognised; LTSC editions of
-        // Windows 10 have support of their own.
-        public static ValueMark Windows(string caption)
-        {
-            System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(caption ?? "", "Windows (\\d+)");
-            if (!m.Success) return null;
-            int version = int.Parse(m.Groups[1].Value);
-            if (version >= 11) return Of("Good", L.T("актуальная"), null);
-            if (version == 10) return caption.Contains("LTSC") ? null
-                : Of("Warn", L.T("лучше обновить до 11"), L.T("Обычная поддержка Windows 10 закончилась 14.10.2025."));
-            return Of("Bad", L.T("устарела"), L.T("Эта версия Windows больше не получает обновлений безопасности."));
-        }
-
-        // The network of an address: an office of the profiles by its name, a private range behind a router, or something else.
-        public static ValueMark Address(string address, NetworkProfiles profiles)
-        {
-            IPAddress parsed;
-            if (!IPAddress.TryParse(address ?? "", out parsed) || parsed.AddressFamily != AddressFamily.InterNetwork) return null;
-            NetworkProfiles.Location office = profiles.OfficeOf(address);
-            if (office != null) return Of("Good", office.Name, L.T("Локальная сеть ГУ, адрес этого корпуса."));
-            byte[] o = parsed.GetAddressBytes();
-            if ((o[0] == 192 && o[1] == 168) || (o[0] == 172 && o[1] >= 16 && o[1] <= 31))
-                return Of("Info", L.T("за роутером (NAT)"), L.T("Частный адрес: скорее всего, его выдал роутер. Это не локальная сеть ГУ."));
-            if (o[0] == 10)
-                return profiles.Missing ? null : Of("Muted", L.T("неизвестная сеть"), L.T("Внутренний адрес, которого нет в профилях корпусов."));
-            if (o[0] == 100 && o[1] >= 64 && o[1] <= 127)
-                return Of("Muted", L.T("VPN или NAT провайдера"), L.T("Диапазон 100.64.0.0/10: такие адреса выдают провайдеры и VPN вроде Tailscale."));
-            if (o[0] == 0 || o[0] == 127 || (o[0] == 169 && o[1] == 254) || o[0] >= 224) return null;
-            return Of("Warn", L.T("внешний адрес"), L.T("Адрес виден прямо из интернета, без роутера."));
-        }
-    }
-
     // Which office addresses are taken by computers in the local copy of the database (data\*.json).
     public class AddressBook
     {
