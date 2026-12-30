@@ -39,7 +39,10 @@ $files = @('comp-info.exe')
 $commit = ([string](Invoke-Git @('rev-parse', 'HEAD'))).Trim()
 
 # "Что нового": commit subjects since the previous version tag (or the last 20 commits).
-$previousTag = Invoke-Git @('describe', '--tags', '--abbrev=0', '--match', 'v*', '--exclude', "v$Version", 'HEAD') -AllowFailure
+# Tags whose publishing was cancelled: nobody got these versions, their changes belong to the next one.
+$unpublished = @('v2026.12.30.1')
+$excluded = @("v$Version") + $unpublished | ForEach-Object { '--exclude'; $_ }
+$previousTag = Invoke-Git (@('describe', '--tags', '--abbrev=0', '--match', 'v*') + $excluded + @('HEAD')) -AllowFailure
 $range = if ($previousTag) { @("$(([string]$previousTag).Trim())..HEAD") } else { @('-n', '20', 'HEAD') }
 $notes = @(Invoke-Git (@('log', '--pretty=format:%s') + $range) | Where-Object { $_ -and $_ -notmatch '^chore: version' })
 
